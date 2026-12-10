@@ -203,7 +203,7 @@ async function main() {
     }
     pageHtml = pageHtml.replace(
       /<div id="root"><\/div>/i,
-      () => `<div id="root">${rendered.appHtml}</div>`
+      () => `<div id="root" data-prerender-route="${escapeHtmlAttr(route)}">${rendered.appHtml}</div>`
     );
 
     // Verify every local asset referenced in prerendered HTML exists inside dist/

@@ -179,7 +179,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const isAdminUser = Boolean(adminToken && adminUsername);
+  const isAdminUser = Boolean(adminUsername);
 
   const refreshCmsData = useCallback(async (opts?: { silent?: boolean }) => {
     if (typeof window === 'undefined') return;
@@ -210,7 +210,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setNeedsSetup(status.needsSetup);
     if (status.authenticated && status.username) {
       setAdminUsername(status.username);
-    } else if (adminToken) {
+    } else {
       setAdminToken(null);
       setAdminUsername(null);
     }
@@ -248,6 +248,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (cancelled) return;
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
+        if (status.authenticated && status.username) {
+          setAdminUsername(status.username);
+        }
         setAuthReady(true);
       });
     }
@@ -275,7 +278,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (cancelled) return;
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
-        if (!status.authenticated && adminToken) {
+        if (status.authenticated && status.username) {
+          setAdminUsername(status.username);
+        } else {
           setAdminToken(null);
           setAdminUsername(null);
         }

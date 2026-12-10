@@ -19,6 +19,7 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 15;
 const TOKEN_SIGNING_KEY = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const ADMIN_COOKIE_NAME = 'ks_admin_session';
 
 const VALID_PROJECT_TYPES = new Set([
   'Commercial Building',
@@ -423,11 +424,51 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     return { mode: 'setup', fp: '' };
   };
 
+  const extractCookieToken = (req: Request): string | null => {
+    const rawCookie = req.header('cookie');
+    if (!rawCookie) return null;
+    for (const part of rawCookie.split(';')) {
+      const eqIdx = part.indexOf('=');
+      if (eqIdx === -1) continue;
+      const name = part.slice(0, eqIdx).trim();
+      if (name === ADMIN_COOKIE_NAME) {
+        const val = part.slice(eqIdx + 1).trim();
+        try {
+          return decodeURIComponent(val);
+        } catch {
+          return val;
+        }
+      }
+    }
+    return null;
+  };
+
+  const setSessionCookie = (req: Request, res: Response, token: string) => {
+    const isHttps = req.secure || req.header('x-forwarded-proto') === 'https';
+    res.cookie(ADMIN_COOKIE_NAME, token, {
+      httpOnly: true,
+      path: '/',
+      maxAge: SESSION_TTL_MS,
+      sameSite: isHttps ? 'none' : 'lax',
+      secure: isHttps,
+    });
+  };
+
+  const clearSessionCookie = (req: Request, res: Response) => {
+    const isHttps = req.secure || req.header('x-forwarded-proto') === 'https';
+    res.clearCookie(ADMIN_COOKIE_NAME, {
+      httpOnly: true,
+      path: '/',
+      sameSite: isHttps ? 'none' : 'lax',
+      secure: isHttps,
+    });
+  };
+
   const parseBearerSession = (req: Request) => {
     const authHeader = req.header('authorization') || '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-    if (!match) return null;
-    const token = match[1];
+    const token = match ? match[1] : extractCookieToken(req);
+    if (!token) return null;
     const payload = verifySignedToken(token);
     if (!payload) return null;
     if (revokedTokens.has(payload.jti)) return null;
@@ -543,6 +584,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       jti: crypto.randomUUID(),
     });
 
+    setSessionCookie(req, res, token);
     res.status(201).json({
       token,
       username: rawUsername,
@@ -605,6 +647,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       jti: crypto.randomUUID(),
     });
 
+    setSessionCookie(req, res, token);
     res.json({
       token,
       username: source.username,
@@ -617,6 +660,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     if (session) {
       revokedTokens.set(session.jti, session.exp);
     }
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 

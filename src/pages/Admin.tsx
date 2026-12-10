@@ -250,12 +250,12 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     project: ProjectItem,
     nextStatus: ProjectItem['status']
   ) => {
-    if (!adminToken) return;
+    if (!isAdminUser) return;
     if (project.status === nextStatus) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await updateCmsProjectStatus(adminToken, project, nextStatus);
+      await updateCmsProjectStatus(adminToken || '', project, nextStatus);
       await refreshCmsData();
       showToast('success', `"${project.title}" updated to ${nextStatus}.`);
     } catch (err) {
@@ -267,11 +267,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
   const handleProjectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!isAdminUser) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await saveCmsProject(adminToken, {
+      await saveCmsProject(adminToken || '', {
         id: editingProjectId || undefined,
         ...projectForm,
       });
@@ -287,11 +287,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   };
 
   const handleDeleteProject = async (projectId: string) => {
-    if (!adminToken || !cmsProjectIds.has(projectId)) return;
+    if (!isAdminUser || !cmsProjectIds.has(projectId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsProjectOverride(adminToken, projectId);
+      await deleteCmsProjectOverride(adminToken || '', projectId);
       await refreshCmsData();
       showToast('success', 'Project entry removed from live CMS records.');
     } catch (err) {
@@ -350,11 +350,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
   const handleAwardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!isAdminUser) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await saveCmsAward(adminToken, {
+      await saveCmsAward(adminToken || '', {
         id: editingAwardId || undefined,
         ...awardForm,
       });
@@ -373,11 +373,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   };
 
   const handleDeleteAward = async (awardId: string) => {
-    if (!adminToken || !cmsAwardIds.has(awardId)) return;
+    if (!isAdminUser || !cmsAwardIds.has(awardId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsAward(adminToken, awardId);
+      await deleteCmsAward(adminToken || '', awardId);
       await refreshCmsData();
       showToast('success', 'Certificate / award record deleted.');
     } catch (err) {
@@ -418,11 +418,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
   const handleGallerySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!isAdminUser) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await saveCmsGalleryPhoto(adminToken, {
+      await saveCmsGalleryPhoto(adminToken || '', {
         id: editingGalleryId || undefined,
         ...galleryForm,
       });
@@ -441,11 +441,11 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   };
 
   const handleDeleteGallery = async (photoId: string) => {
-    if (!adminToken || !cmsGalleryIds.has(photoId)) return;
+    if (!isAdminUser || !cmsGalleryIds.has(photoId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsGalleryPhoto(adminToken, photoId);
+      await deleteCmsGalleryPhoto(adminToken || '', photoId);
       await refreshCmsData();
       showToast('success', 'Gallery photo removed.');
     } catch (err) {

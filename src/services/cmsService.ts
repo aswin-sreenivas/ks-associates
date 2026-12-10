@@ -190,10 +190,22 @@ export async function compressImageFileForCms(file: File): Promise<string> {
   }
 }
 
+function buildAuthHeaders(token?: string | null, includeJson = false): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 export async function fetchAdminStatus(token?: string | null): Promise<AdminStatusResponse> {
   try {
     const res = await fetch('/api/admin/status', {
       method: 'GET',
+      credentials: 'same-origin',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     const contentType = res.headers.get('content-type') || '';
@@ -222,6 +234,7 @@ export async function setupInitialAdmin(
 ): Promise<AdminLoginResponse> {
   const res = await fetch('/api/admin/setup', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   });
@@ -234,6 +247,7 @@ export async function loginAdminWithCredentials(
 ): Promise<AdminLoginResponse> {
   const res = await fetch('/api/admin/login', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   });
@@ -241,11 +255,11 @@ export async function loginAdminWithCredentials(
 }
 
 export async function logoutAdminSession(token: string | null): Promise<void> {
-  if (!token) return;
   try {
     await fetch('/api/admin/logout', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
   } catch {
     // Ignore transient disconnect errors during sign-out
@@ -314,10 +328,8 @@ export async function saveCmsProject(token: string, input: SaveProjectInput): Pr
 
   const res = await fetch('/api/cms/projects', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
       id: docId,
       title,
@@ -344,10 +356,8 @@ export async function updateCmsProjectStatus(
   const docId = sanitizeSlugId(project.id, 'proj');
   const res = await fetch(`/api/cms/projects/${encodeURIComponent(docId)}/status`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
       status: nextStatus,
       project: {
@@ -371,7 +381,8 @@ export async function updateCmsProjectStatus(
 export async function deleteCmsProjectOverride(token: string, projectId: string): Promise<void> {
   const res = await fetch(`/api/cms/projects/${encodeURIComponent(projectId)}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token),
   });
   await parseJsonResponse(res);
 }
@@ -422,10 +433,8 @@ export async function saveCmsAward(token: string, input: SaveAwardInput): Promis
 
   const res = await fetch('/api/cms/awards', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
       id: docId,
       category: input.category,
@@ -450,7 +459,8 @@ export async function saveCmsAward(token: string, input: SaveAwardInput): Promis
 export async function deleteCmsAward(token: string, awardId: string): Promise<void> {
   const res = await fetch(`/api/cms/awards/${encodeURIComponent(awardId)}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token),
   });
   await parseJsonResponse(res);
 }
@@ -488,10 +498,8 @@ export async function saveCmsGalleryPhoto(
 
   const res = await fetch('/api/cms/gallery', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
       id: docId,
       title,
@@ -509,7 +517,8 @@ export async function saveCmsGalleryPhoto(
 export async function deleteCmsGalleryPhoto(token: string, photoId: string): Promise<void> {
   const res = await fetch(`/api/cms/gallery/${encodeURIComponent(photoId)}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token),
   });
   await parseJsonResponse(res);
 }
