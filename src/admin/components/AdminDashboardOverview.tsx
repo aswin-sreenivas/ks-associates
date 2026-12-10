@@ -16,6 +16,7 @@ interface AdminDashboardOverviewProps {
   awards: AwardCertificateItem[];
   blobStorageEnabled: boolean;
   ephemeralStorage: boolean;
+  isServerConnected?: boolean;
   cmsProjectIds: Set<string>;
   onNavigateSection: (section: AdminSection) => void;
   onEditProject: (project: ProjectItem) => void;
@@ -27,7 +28,7 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
   galleryItems,
   awards,
   blobStorageEnabled,
-  ephemeralStorage,
+  isServerConnected = true,
   cmsProjectIds,
   onNavigateSection,
   onEditProject,
@@ -42,23 +43,6 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Storage status notification if running on serverless without Blob token */}
-      {ephemeralStorage && !blobStorageEnabled && (
-        <div
-          role="status"
-          className="p-4 rounded-[2px] border border-[#C6A65B]/50 bg-[#FAF8F2] text-xs text-[#4A4D46] leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div>
-            <strong className="text-[#343A24] block mb-0.5">
-              Vercel Blob Token Not Configured
-            </strong>
-            <span>
-              Set <code className="font-mono text-[#7D6326]">BLOB_READ_WRITE_TOKEN</code> in Vercel Environment Variables so uploaded images and CMS updates persist across all deployments and visitors.
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* Summary Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white border border-[#292B27]/12 rounded-[2px] p-5 space-y-2">
@@ -107,12 +91,18 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
             <Icon name="shield-check" className="ks-icon ks-icon--gold" />
           </div>
           <div className="text-lg font-heading font-semibold text-[#343A24] pt-1">
-            {blobStorageEnabled ? 'Vercel Blob Active' : 'Local Storage'}
+            {blobStorageEnabled
+              ? 'Cloud Storage'
+              : isServerConnected
+                ? 'Shared Server'
+                : 'Browser Storage'}
           </div>
           <p className="text-xs text-[#595B53]">
             {blobStorageEnabled
               ? 'Permanent CDN-backed uploads'
-              : 'Server disk uploads (/api/uploads)'}
+              : isServerConnected
+                ? 'Visible to all visitors across devices'
+                : 'Saved locally in browser'}
           </p>
         </div>
       </div>

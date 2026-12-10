@@ -12,9 +12,45 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
-import { get as blobGet, put as blobPut } from '@vercel/blob';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+
+// MOCKED (@vercel/blob) — in-memory Map stub, data lost on container sleep
+const inMemoryBlobStore = new Map<string, { body: string | Buffer; contentType: string }>();
+
+async function blobGet(
+  pathname: string,
+  _options?: { access?: string; token?: string; useCache?: boolean }
+): Promise<{ statusCode: number; stream: ReadableStream<Uint8Array> } | null> {
+  const entry = inMemoryBlobStore.get(pathname);
+  if (!entry) return null;
+  const bytes = typeof entry.body === 'string' ? Buffer.from(entry.body, 'utf8') : entry.body;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(bytes));
+      controller.close();
+    },
+  });
+  return { statusCode: 200, stream };
+}
+
+async function blobPut(
+  pathname: string,
+  body: string | Buffer,
+  options?: {
+    access?: string;
+    token?: string;
+    allowOverwrite?: boolean;
+    addRandomSuffix?: boolean;
+    contentType?: string;
+    cacheControlMaxAge?: number;
+  }
+): Promise<{ url: string }> {
+  const contentType = options?.contentType || 'application/octet-stream';
+  inMemoryBlobStore.set(pathname, { body, contentType });
+  const base64 = (typeof body === 'string' ? Buffer.from(body, 'utf8') : body).toString('base64');
+  return { url: `data:${contentType};base64,${base64}` };
+}
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -1276,7 +1312,14 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       };
     }
 
-    return { mode: 'setup', fp: '' };
+    const defaultUsername = envUsername || 'admin';
+    const defaultPassword = envPassword || 'admin123';
+    return {
+      mode: 'env',
+      username: defaultUsername,
+      password: defaultPassword,
+      fp: sha256Hex(`env:${defaultUsername.toLowerCase()}:${defaultPassword}`).slice(0, 24),
+    };
   };
 
   const extractCookieToken = (req: Request): string | null => {

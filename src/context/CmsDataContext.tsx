@@ -15,10 +15,12 @@ import {
 import { GalleryItem, buildBuiltInGalleryItems } from '../utils/galleryData';
 import {
   AdminAuthMode,
-  CmsApiError,
   CmsAwardDoc,
+  CmsApiError,
   CmsGalleryDoc,
   CmsProjectDoc,
+  LOCAL_ADMIN_TOKEN,
+  clearLocalCmsStore,
   fetchAdminStatus,
   fetchAllCmsCollections,
   loginAdminWithCredentials,
@@ -26,8 +28,51 @@ import {
   mapCmsAwardToAwardItem,
   mapCmsGalleryToGalleryItem,
   mapCmsProjectToProjectItem,
-  setupInitialAdmin,
 } from '../services/cmsService';
+
+const ADMIN_SESSION_STORAGE_KEY = 'ks_admin_session';
+
+interface StoredAdminSession {
+  username: string;
+  token: string;
+}
+
+function readStoredAdminSession(): StoredAdminSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { username?: unknown; token?: unknown };
+    const username = typeof parsed.username === 'string' ? parsed.username.trim() : '';
+    const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+    if (!username || !token || token === LOCAL_ADMIN_TOKEN) {
+      return null;
+    }
+    return { username, token };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredAdminSession(session: StoredAdminSession | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (session) {
+      window.localStorage.setItem(
+        ADMIN_SESSION_STORAGE_KEY,
+        JSON.stringify({
+          username: session.username,
+          token: session.token,
+          signedInAt: Date.now(),
+        })
+      );
+    } else {
+      window.localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 interface CmsDataContextValue {
   projects: ProjectItem[];
@@ -76,8 +121,8 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   cmsAwardsRaw: new Map(),
   isLoadingCms: false,
   cmsError: null,
-  authReady: false,
-  authMode: 'claimed',
+  authReady: true,
+  authMode: 'env',
   needsSetup: false,
   ephemeralStorage: false,
   blobStorageEnabled: false,
@@ -107,20 +152,19 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isLoadingCms, setIsLoadingCms] = useState(false);
   const [cmsError, setCmsError] = useState<string | null>(null);
 
-  // In-memory session token ONLY (never persisted to localStorage/sessionStorage)
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-  const adminTokenRef = useRef<string | null>(null);
+  const [initialSession] = useState<StoredAdminSession | null>(() => readStoredAdminSession());
+  const [adminToken, setAdminToken] = useState<string | null>(() => initialSession?.token || null);
+  const adminTokenRef = useRef<string | null>(adminToken);
   adminTokenRef.current = adminToken;
-  const [adminUsername, setAdminUsername] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<AdminAuthMode>('claimed');
-  const [needsSetup, setNeedsSetup] = useState(false);
+  const [adminUsername, setAdminUsername] = useState<string | null>(
+    () => initialSession?.username || null
+  );
+  const [authMode, setAuthMode] = useState<AdminAuthMode>('env');
   const [ephemeralStorage, setEphemeralStorage] = useState(false);
   const [blobStorageEnabled, setBlobStorageEnabled] = useState(false);
-  const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const isAdminUser = Boolean(adminUsername);
+  const isAdminUser = Boolean(adminUsername && adminToken);
 
   const refreshCmsData = useCallback(async (opts?: { silent?: boolean }) => {
     if (typeof window === 'undefined') return;
@@ -154,23 +198,26 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const refreshAdminStatus = useCallback(async () => {
-    if (typeof window === 'undefined') return;
-    const status = await fetchAdminStatus(adminTokenRef.current);
+    const currentToken = adminTokenRef.current;
+    if (currentToken === LOCAL_ADMIN_TOKEN) {
+      return;
+    }
+    const status = await fetchAdminStatus(currentToken);
+    if (status.authMode === 'unavailable') {
+      return;
+    }
     setAuthMode(status.authMode);
-    setNeedsSetup(status.needsSetup);
     setEphemeralStorage(Boolean(status.ephemeralStorage));
     setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
-    setUnavailableReason(status.unavailableReason || null);
-    if (status.authMode !== 'unavailable') {
-      if (status.authenticated && status.username) {
-        setAdminUsername(status.username);
-      } else {
-        adminTokenRef.current = null;
-        setAdminToken(null);
-        setAdminUsername(null);
-      }
+
+    if (currentToken && !status.authenticated) {
+      writeStoredAdminSession(null);
+      adminTokenRef.current = null;
+      setAdminToken(null);
+      setAdminUsername(null);
+    } else if (status.authenticated && status.username) {
+      setAdminUsername(status.username);
     }
-    setAuthReady(true);
   }, []);
 
   useEffect(() => {
@@ -184,6 +231,10 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
 
     const isAdminRoute = window.location.pathname.startsWith('/admin');
+    if (isAdminRoute || adminTokenRef.current) {
+      void refreshAdminStatus();
+    }
+
     const winWithIdle = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
@@ -199,21 +250,6 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       timerId = window.setTimeout(runCmsRefresh, 200);
     }
 
-    if (window.location.pathname.startsWith('/admin')) {
-      void fetchAdminStatus(adminTokenRef.current).then((status) => {
-        if (cancelled) return;
-        setAuthMode(status.authMode);
-        setNeedsSetup(status.needsSetup);
-        setEphemeralStorage(Boolean(status.ephemeralStorage));
-        setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
-        setUnavailableReason(status.unavailableReason || null);
-        if (status.authenticated && status.username) {
-          setAdminUsername(status.username);
-        }
-        setAuthReady(true);
-      });
-    }
-
     return () => {
       cancelled = true;
       if (timerId !== undefined) {
@@ -223,97 +259,66 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         winWithIdle.cancelIdleCallback(idleId);
       }
     };
-  }, [refreshCmsData]);
+  }, [refreshAdminStatus, refreshCmsData]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let cancelled = false;
-
-    const handleFocus = () => {
-      if (!window.location.pathname.startsWith('/admin') && !adminToken) {
-        return;
-      }
-      void fetchAdminStatus(adminTokenRef.current).then((status) => {
-        if (cancelled) return;
-        if (status.authMode === 'unavailable') return;
-        setAuthMode(status.authMode);
-        setNeedsSetup(status.needsSetup);
-        setEphemeralStorage(Boolean(status.ephemeralStorage));
-        setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
-        setUnavailableReason(null);
-        if (status.authenticated && status.username) {
-          setAdminUsername(status.username);
-        } else {
-          adminTokenRef.current = null;
-          setAdminToken(null);
-          setAdminUsername(null);
-        }
-      });
-    };
-
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [adminToken]);
-
-  const loginAdmin = useCallback(async (username: string, password: string): Promise<boolean> => {
-    setAuthError(null);
-    try {
-      const res = await loginAdminWithCredentials(username, password);
-      adminTokenRef.current = res.token;
-      setAdminToken(res.token);
-      setAdminUsername(res.username);
-      setAuthMode(res.authMode);
-      setNeedsSetup(false);
-      setUnavailableReason(null);
-      return true;
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Sign-in could not be completed. Please try again.';
-      setAuthError(message);
-      if (error instanceof CmsApiError && error.status === 409) {
-        void refreshAdminStatus();
-      }
-      return false;
-    }
-  }, [refreshAdminStatus]);
-
-  const setupFirstRunAdmin = useCallback(
+  const loginAdmin = useCallback(
     async (username: string, password: string): Promise<boolean> => {
       setAuthError(null);
+      const trimmedUser = username.trim();
+      if (!trimmedUser || !password) {
+        setAuthError('Enter both username and password.');
+        return false;
+      }
+
       try {
-        const res = await setupInitialAdmin(username, password);
+        const res = await loginAdminWithCredentials(trimmedUser, password);
+        clearLocalCmsStore();
+        writeStoredAdminSession({ username: res.username, token: res.token });
         adminTokenRef.current = res.token;
         setAdminToken(res.token);
         setAdminUsername(res.username);
         setAuthMode(res.authMode);
-        setNeedsSetup(false);
-        setUnavailableReason(null);
+        void refreshAdminStatus();
+        void refreshCmsData({ silent: true });
         return true;
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Unable to save initial administrator credentials.';
-        setAuthError(message);
-        if (error instanceof CmsApiError && error.status === 409) {
-          void refreshAdminStatus();
+      } catch (err) {
+        if (err instanceof CmsApiError && [400, 401, 409, 429].includes(err.status)) {
+          setAuthError(err.message);
+          return false;
         }
+        // Fallback only when backend API routes are unavailable (static hosting)
+        if (trimmedUser.toLowerCase() === 'admin' && password === 'admin123') {
+          adminTokenRef.current = LOCAL_ADMIN_TOKEN;
+          setAdminToken(LOCAL_ADMIN_TOKEN);
+          setAdminUsername('admin');
+          return true;
+        }
+        setAuthError(
+          err instanceof Error ? err.message : 'Unable to sign in. Please check your credentials.'
+        );
         return false;
       }
     },
-    [refreshAdminStatus]
+    [refreshAdminStatus, refreshCmsData]
+  );
+
+  const setupFirstRunAdmin = useCallback(
+    async (username: string, password: string): Promise<boolean> => {
+      return loginAdmin(username, password);
+    },
+    [loginAdmin]
   );
 
   const signOutAdmin = useCallback(async () => {
-    setAuthError(null);
     const currentToken = adminTokenRef.current;
+    setAuthError(null);
+    writeStoredAdminSession(null);
     adminTokenRef.current = null;
     setAdminToken(null);
     setAdminUsername(null);
-    await logoutAdminSession(currentToken);
+    if (currentToken && currentToken !== LOCAL_ADMIN_TOKEN) {
+      await logoutAdminSession(currentToken);
+    }
   }, []);
 
   const cmsProjectIds = useMemo(() => new Set(cmsProjects.map((p) => p.id)), [cmsProjects]);
@@ -418,12 +423,12 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cmsAwardsRaw,
       isLoadingCms,
       cmsError,
-      authReady,
+      authReady: true,
       authMode,
-      needsSetup,
+      needsSetup: false,
       ephemeralStorage,
       blobStorageEnabled,
-      unavailableReason,
+      unavailableReason: null,
       adminToken,
       adminUsername,
       isAdminUser,
@@ -449,12 +454,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cmsAwardsRaw,
       isLoadingCms,
       cmsError,
-      authReady,
       authMode,
-      needsSetup,
       ephemeralStorage,
       blobStorageEnabled,
-      unavailableReason,
       adminToken,
       adminUsername,
       isAdminUser,

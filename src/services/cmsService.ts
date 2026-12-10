@@ -160,12 +160,87 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   return data;
 }
 
+export const LOCAL_ADMIN_TOKEN = 'local-admin-session';
+const LOCAL_CMS_STORAGE_KEY = 'ks_cms_local_store';
+
+interface LocalCmsStore {
+  projects: CmsProjectDoc[];
+  awards: CmsAwardDoc[];
+  gallery: CmsGalleryDoc[];
+  deleted: DeletedCmsIds;
+}
+
+function emptyLocalCmsStore(): LocalCmsStore {
+  return {
+    projects: [],
+    awards: [],
+    gallery: [],
+    deleted: { projects: [], awards: [], gallery: [] },
+  };
+}
+
+function readLocalCmsStore(): LocalCmsStore {
+  if (typeof window === 'undefined') return emptyLocalCmsStore();
+  try {
+    const raw = window.localStorage.getItem(LOCAL_CMS_STORAGE_KEY);
+    if (!raw) return emptyLocalCmsStore();
+    const parsed = JSON.parse(raw) as Partial<LocalCmsStore>;
+    return {
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      awards: Array.isArray(parsed.awards) ? parsed.awards : [],
+      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
+      deleted: {
+        projects: Array.isArray(parsed.deleted?.projects) ? parsed.deleted.projects : [],
+        awards: Array.isArray(parsed.deleted?.awards) ? parsed.deleted.awards : [],
+        gallery: Array.isArray(parsed.deleted?.gallery) ? parsed.deleted.gallery : [],
+      },
+    };
+  } catch {
+    return emptyLocalCmsStore();
+  }
+}
+
+function writeLocalCmsStore(store: LocalCmsStore): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_CMS_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    throw new Error('Browser storage limit reached. Try removing unused uploaded images or using smaller files.');
+  }
+}
+
+export function clearLocalCmsStore(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(LOCAL_CMS_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function isLocalOnlyToken(token?: string | null): boolean {
+  return !token || token === LOCAL_ADMIN_TOKEN;
+}
+
+function isActiveLocalSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('ks_admin_session');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { token?: unknown };
+    return parsed.token === LOCAL_ADMIN_TOKEN;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Optimizes an image file on the client before permanent upload (1600px max edge, WebP/JPEG).
  * Preserves sharp architectural and photographic detail while cutting upload size cleanly.
  */
 export async function optimizeImageForPermanentUpload(
-  file: File
+  file: File,
+  maxDataLength = 1800000
 ): Promise<{ dataUrl: string; contentType: string; fileName: string }> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a JPG, PNG, or WebP image file.');
@@ -183,7 +258,7 @@ export async function optimizeImageForPermanentUpload(
       el.src = objectUrl;
     });
 
-    const maxDim = 1600;
+    const maxDim = maxDataLength <= BLUEPRINT_LIMITS.imageMaxBytes ? 1200 : 1600;
     const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -197,21 +272,21 @@ export async function optimizeImageForPermanentUpload(
     }
     ctx.drawImage(img, 0, 0, width, height);
 
-    const qualities = [0.86, 0.76, 0.64, 0.5];
+    const qualities = [0.86, 0.76, 0.64, 0.5, 0.38];
     for (const q of qualities) {
       const webpData = canvas.toDataURL('image/webp', q);
-      if (webpData.startsWith('data:image/webp') && webpData.length <= 1800000) {
+      if (webpData.startsWith('data:image/webp') && webpData.length <= maxDataLength) {
         const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
         return { dataUrl: webpData, contentType: 'image/webp', fileName: `${stem}.webp` };
       }
       const jpegData = canvas.toDataURL('image/jpeg', q);
-      if (jpegData.length <= 1800000) {
+      if (jpegData.length <= maxDataLength) {
         const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
         return { dataUrl: jpegData, contentType: 'image/jpeg', fileName: `${stem}.jpg` };
       }
     }
 
-    const fallback = canvas.toDataURL('image/jpeg', 0.42);
+    const fallback = canvas.toDataURL('image/jpeg', 0.32);
     const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
     return { dataUrl: fallback, contentType: 'image/jpeg', fileName: `${stem}.jpg` };
   } finally {
@@ -228,15 +303,26 @@ export async function compressImageFileForCms(file: File): Promise<string> {
 }
 
 /**
- * Optimizes an image file and uploads it permanently via /api/upload (Vercel Blob in production,
- * /api/uploads/:name locally) with real upload progress events.
+ * Optimizes an image file and stores it either locally in browser storage (for local admin sessions)
+ * or via /api/upload when a server session token is active.
  */
 export async function uploadImageToPermanentStorage(
   token: string | null,
   file: File,
   onProgress?: (percent: number) => void
 ): Promise<UploadedImageResult> {
-  onProgress?.(10);
+  onProgress?.(15);
+  if (isLocalOnlyToken(token)) {
+    const optimized = await optimizeImageForPermanentUpload(file, BLUEPRINT_LIMITS.imageMaxBytes - 5000);
+    onProgress?.(100);
+    return {
+      url: optimized.dataUrl,
+      contentType: optimized.contentType,
+      size: optimized.dataUrl.length,
+      storage: 'local-disk',
+    };
+  }
+
   const optimized = await optimizeImageForPermanentUpload(file);
   onProgress?.(35);
 
@@ -377,38 +463,66 @@ export interface DeletedCmsIds {
   gallery: string[];
 }
 
+function mergeCmsArrays<T extends { id: string }>(remote: T[], local: T[]): T[] {
+  if (local.length === 0) return remote;
+  if (remote.length === 0) return local;
+  const map = new Map<string, T>();
+  for (const item of remote) map.set(item.id, item);
+  for (const item of local) map.set(item.id, item);
+  return Array.from(map.values());
+}
+
 export async function fetchAllCmsCollections(): Promise<{
   projects: CmsProjectDoc[];
   awards: CmsAwardDoc[];
   gallery: CmsGalleryDoc[];
   deleted: DeletedCmsIds;
 }> {
-  const emptyDeleted: DeletedCmsIds = { projects: [], awards: [], gallery: [] };
+  let remote: LocalCmsStore | null = null;
   try {
     const res = await fetch('/api/cms', { method: 'GET', cache: 'no-store' });
     const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !contentType.includes('application/json')) {
-      return { projects: [], awards: [], gallery: [], deleted: emptyDeleted };
+    if (res.ok && contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        projects?: CmsProjectDoc[];
+        awards?: CmsAwardDoc[];
+        gallery?: CmsGalleryDoc[];
+        deleted?: Partial<DeletedCmsIds>;
+      };
+      remote = {
+        projects: Array.isArray(data.projects) ? data.projects : [],
+        awards: Array.isArray(data.awards) ? data.awards : [],
+        gallery: Array.isArray(data.gallery) ? data.gallery : [],
+        deleted: {
+          projects: Array.isArray(data.deleted?.projects) ? data.deleted.projects : [],
+          awards: Array.isArray(data.deleted?.awards) ? data.deleted.awards : [],
+          gallery: Array.isArray(data.deleted?.gallery) ? data.deleted.gallery : [],
+        },
+      };
     }
-    const data = (await res.json()) as {
-      projects?: CmsProjectDoc[];
-      awards?: CmsAwardDoc[];
-      gallery?: CmsGalleryDoc[];
-      deleted?: Partial<DeletedCmsIds>;
-    };
-    return {
-      projects: Array.isArray(data.projects) ? data.projects : [],
-      awards: Array.isArray(data.awards) ? data.awards : [],
-      gallery: Array.isArray(data.gallery) ? data.gallery : [],
-      deleted: {
-        projects: Array.isArray(data.deleted?.projects) ? data.deleted.projects : [],
-        awards: Array.isArray(data.deleted?.awards) ? data.deleted.awards : [],
-        gallery: Array.isArray(data.deleted?.gallery) ? data.deleted.gallery : [],
-      },
-    };
   } catch {
-    return { projects: [], awards: [], gallery: [], deleted: emptyDeleted };
+    // Fall back to local store
   }
+
+  if (remote && !isActiveLocalSession()) {
+    return remote;
+  }
+
+  const local = readLocalCmsStore();
+  if (!remote) {
+    return local;
+  }
+
+  return {
+    projects: mergeCmsArrays(remote.projects, local.projects),
+    awards: mergeCmsArrays(remote.awards, local.awards),
+    gallery: mergeCmsArrays(remote.gallery, local.gallery),
+    deleted: {
+      projects: Array.from(new Set([...remote.deleted.projects, ...local.deleted.projects])),
+      awards: Array.from(new Set([...remote.deleted.awards, ...local.deleted.awards])),
+      gallery: Array.from(new Set([...remote.deleted.gallery, ...local.deleted.gallery])),
+    },
+  };
 }
 
 export interface SaveProjectInput {
@@ -451,6 +565,36 @@ export async function saveCmsProject(token: string, input: SaveProjectInput): Pr
     throw new Error('Provide a valid cover image URL or upload an image file.');
   }
 
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    const now = Date.now();
+    const existing = store.projects.find((p) => p.id === docId);
+    const nextDoc: CmsProjectDoc = {
+      id: docId,
+      title,
+      projectType: input.projectType,
+      category: input.category,
+      status: input.status,
+      location,
+      clientName,
+      clientSector,
+      totalArea,
+      completionDate,
+      image,
+      galleryImages,
+      description,
+      verified: Boolean(input.verified),
+      createdBy: existing?.createdBy || 'admin',
+      updatedBy: 'admin',
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    store.projects = [nextDoc, ...store.projects.filter((p) => p.id !== docId)];
+    store.deleted.projects = store.deleted.projects.filter((id) => id !== docId);
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const endpoint = input.id
     ? `/api/cms/projects/${encodeURIComponent(docId)}`
     : '/api/cms/projects';
@@ -485,6 +629,38 @@ export async function updateCmsProjectStatus(
   nextStatus: ProjectItem['status']
 ): Promise<void> {
   const docId = sanitizeSlugId(project.id, 'proj');
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    const now = Date.now();
+    const existing = store.projects.find((p) => p.id === docId);
+    const nextDoc: CmsProjectDoc = existing
+      ? { ...existing, status: nextStatus, updatedBy: 'admin', updatedAt: now }
+      : {
+          id: docId,
+          title: clipText(project.title, BLUEPRINT_LIMITS.titleMax),
+          projectType: project.projectType,
+          category: project.category,
+          status: nextStatus,
+          location: clipText(project.location, BLUEPRINT_LIMITS.locationMax),
+          clientName: clipText(project.client.name, BLUEPRINT_LIMITS.clientNameMax),
+          clientSector: clipText(project.client.sector, BLUEPRINT_LIMITS.clientSectorMax),
+          totalArea: clipText(project.totalArea || '', BLUEPRINT_LIMITS.totalAreaMax),
+          completionDate: clipText(project.completionDate || '', BLUEPRINT_LIMITS.completionDateMax),
+          image: project.image,
+          galleryImages: project.galleryImages || [],
+          description: clipText(project.description, BLUEPRINT_LIMITS.descriptionMax),
+          verified: Boolean(project.verified),
+          createdBy: 'admin',
+          updatedBy: 'admin',
+          createdAt: project.createdAt || now,
+          updatedAt: now,
+        };
+    store.projects = [nextDoc, ...store.projects.filter((p) => p.id !== docId)];
+    store.deleted.projects = store.deleted.projects.filter((id) => id !== docId);
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const res = await fetch(`/api/cms/projects/${encodeURIComponent(docId)}/status`, {
     method: 'PATCH',
     credentials: 'same-origin',
@@ -521,6 +697,18 @@ export async function deleteCmsProjectOverride(
   projectId: string,
   options?: DeleteCmsOptions
 ): Promise<void> {
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    store.projects = store.projects.filter((p) => p.id !== projectId);
+    if (options?.hideBuiltIn && !options?.resetOnly) {
+      if (!store.deleted.projects.includes(projectId)) {
+        store.deleted.projects.push(projectId);
+      }
+    }
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
   const res = await fetch(`/api/cms/projects/${encodeURIComponent(projectId)}${query}`, {
     method: 'DELETE',
@@ -574,6 +762,37 @@ export async function saveCmsAward(token: string, input: SaveAwardInput): Promis
     throw new Error('Provide a valid certificate image URL or uploaded image.');
   }
 
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    const now = Date.now();
+    const existing = store.awards.find((a) => a.id === docId);
+    const nextDoc: CmsAwardDoc = {
+      id: docId,
+      category: input.category,
+      referenceCode,
+      title,
+      issuer,
+      issuerNote,
+      recipient,
+      date,
+      location,
+      domain,
+      image,
+      pdfUrl,
+      summary,
+      quote,
+      showInScroll: Boolean(input.showInScroll),
+      createdBy: existing?.createdBy || 'admin',
+      updatedBy: 'admin',
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    store.awards = [nextDoc, ...store.awards.filter((a) => a.id !== docId)];
+    store.deleted.awards = store.deleted.awards.filter((id) => id !== docId);
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const res = await fetch('/api/cms/awards', {
     method: 'POST',
     credentials: 'same-origin',
@@ -604,6 +823,18 @@ export async function deleteCmsAward(
   awardId: string,
   options?: DeleteCmsOptions
 ): Promise<void> {
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    store.awards = store.awards.filter((a) => a.id !== awardId);
+    if (options?.hideBuiltIn && !options?.resetOnly) {
+      if (!store.deleted.awards.includes(awardId)) {
+        store.deleted.awards.push(awardId);
+      }
+    }
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
   const res = await fetch(`/api/cms/awards/${encodeURIComponent(awardId)}${query}`, {
     method: 'DELETE',
@@ -644,6 +875,30 @@ export async function saveCmsGalleryPhoto(
     throw new Error('Provide a valid photo URL or uploaded image file.');
   }
 
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    const now = Date.now();
+    const existing = store.gallery.find((g) => g.id === docId);
+    const nextDoc: CmsGalleryDoc = {
+      id: docId,
+      title,
+      category: input.category,
+      categoryLabel,
+      location,
+      caption,
+      image,
+      linkedProjectId,
+      createdBy: existing?.createdBy || 'admin',
+      updatedBy: 'admin',
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    store.gallery = [nextDoc, ...store.gallery.filter((g) => g.id !== docId)];
+    store.deleted.gallery = store.deleted.gallery.filter((id) => id !== docId);
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const endpoint = input.id
     ? `/api/cms/gallery/${encodeURIComponent(docId)}`
     : '/api/cms/gallery';
@@ -671,6 +926,18 @@ export async function deleteCmsGalleryPhoto(
   photoId: string,
   options?: DeleteCmsOptions
 ): Promise<void> {
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    store.gallery = store.gallery.filter((g) => g.id !== photoId);
+    if (options?.hideBuiltIn && !options?.resetOnly) {
+      if (!store.deleted.gallery.includes(photoId)) {
+        store.deleted.gallery.push(photoId);
+      }
+    }
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
   const res = await fetch(`/api/cms/gallery/${encodeURIComponent(photoId)}${query}`, {
     method: 'DELETE',
@@ -685,6 +952,15 @@ export async function restoreCmsCollection(
   collection: 'projects' | 'awards' | 'gallery',
   id?: string
 ): Promise<void> {
+  if (isLocalOnlyToken(token)) {
+    const store = readLocalCmsStore();
+    store.deleted[collection] = id
+      ? store.deleted[collection].filter((itemId) => itemId !== id)
+      : [];
+    writeLocalCmsStore(store);
+    return;
+  }
+
   const res = await fetch('/api/cms/restore', {
     method: 'POST',
     credentials: 'same-origin',

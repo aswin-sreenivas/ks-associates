@@ -4,11 +4,11 @@
  * K S Associates – Modular Admin CMS Portal (/admin/login & /admin/)
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AppRoute } from '../types/app';
 import { ProjectItem } from '../data/company';
 import { useCmsData } from '../context/CmsDataContext';
-import { CmsApiError } from '../services/cmsService';
+import { CmsApiError, LOCAL_ADMIN_TOKEN } from '../services/cmsService';
 import { Icon, IconName } from '../components/Icon';
 import { ProjectLightbox } from '../components/ProjectLightbox';
 import { AdminSection, ConfirmDialogState, ToastMessage } from '../admin/types';
@@ -55,27 +55,18 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     deletedAwardIds,
     deletedGalleryIds,
     cmsAwardsRaw,
-    authReady,
-    authMode,
-    needsSetup,
     ephemeralStorage,
     blobStorageEnabled,
-    unavailableReason,
     adminToken,
     adminUsername,
     isAdminUser,
     authError,
     isLoadingCms,
     loginAdmin,
-    setupFirstRunAdmin,
     signOutAdmin,
     refreshAdminStatus,
     refreshCmsData,
   } = useCmsData();
-
-  useEffect(() => {
-    void refreshAdminStatus();
-  }, [refreshAdminStatus]);
 
   const feedbackRef = useRef<HTMLDivElement | null>(null);
   const [activeSection, setActiveSection] = useState<AdminSection>(() => loadSavedSection());
@@ -125,27 +116,12 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     showToast('error', err instanceof Error ? err.message : fallbackMessage);
   };
 
-  // ==================== SESSION CHECKING & LOGIN SCREEN ====================
-  if (!authReady) {
-    return (
-      <div className="ks-page-wrap">
-        <div className="corporate-container py-24 text-center space-y-3">
-          <p className="text-sm font-medium text-[#343A24]">Checking administrator session...</p>
-        </div>
-      </div>
-    );
-  }
-
+  // ==================== LOGIN SCREEN ====================
   if (!isAdminUser) {
     return (
       <AdminLoginView
-        authMode={authMode}
-        needsSetup={needsSetup}
-        ephemeralStorage={ephemeralStorage}
-        unavailableReason={unavailableReason}
         authError={authError}
         onLogin={loginAdmin}
-        onSetupFirstRun={setupFirstRunAdmin}
         onNavigate={onNavigate}
       />
     );
@@ -181,7 +157,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
         <div className="corporate-container flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="ks-page-header__inner">
             <span className="ks-kicker ks-kicker--light">
-              Authenticated Office Session · {adminUsername}
+              Office Portal · {adminUsername}
             </span>
             <h1 className="ks-page-header__title">Content &amp; Project Manager</h1>
             <p className="ks-page-header__desc">{sectionSubtitle}</p>
@@ -338,6 +314,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                 awards={awards}
                 blobStorageEnabled={blobStorageEnabled}
                 ephemeralStorage={ephemeralStorage}
+                isServerConnected={Boolean(adminToken && adminToken !== LOCAL_ADMIN_TOKEN)}
                 cmsProjectIds={cmsProjectIds}
                 onNavigateSection={handleSelectSection}
                 onEditProject={(project) => {
