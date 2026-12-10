@@ -4,21 +4,29 @@
  * K S Associates – Hidden Admin Login & Portfolio Content Manager
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AppRoute } from '../types/app';
-import { AwardCertificateItem, ProjectItem } from '../data/company';
+import {
+  AwardCertificateItem,
+  CERTIFICATES_AND_AWARDS,
+  PROJECTS,
+  ProjectItem,
+  SCROLL_CLIENTS_AND_AWARDS,
+} from '../data/company';
 import { useCmsData } from '../context/CmsDataContext';
 import {
+  CmsApiError,
   compressImageFileForCms,
   deleteCmsAward,
   deleteCmsGalleryPhoto,
   deleteCmsProjectOverride,
+  restoreCmsCollection,
   saveCmsAward,
   saveCmsGalleryPhoto,
   saveCmsProject,
   updateCmsProjectStatus,
 } from '../services/cmsService';
-import { GalleryItem } from '../utils/galleryData';
+import { GalleryItem, buildBuiltInGalleryItems } from '../utils/galleryData';
 import { Icon } from '../components/Icon';
 import defaultConstructionImg from '@/src/assets/optimized/ks_construction_rcc.webp';
 import defaultSurveyImg from '@/src/assets/optimized/ks_surveying_site.webp';
@@ -62,6 +70,9 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     cmsProjectIds,
     cmsAwardIds,
     cmsGalleryIds,
+    deletedProjectIds,
+    deletedAwardIds,
+    deletedGalleryIds,
     cmsAwardsRaw,
     authReady,
     authMode,
@@ -81,6 +92,22 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   React.useEffect(() => {
     void refreshAdminStatus();
   }, [refreshAdminStatus]);
+
+  const builtInProjectIds = useMemo(() => new Set(PROJECTS.map((p) => p.id)), []);
+  const builtInAwardIds = useMemo(() => new Set(CERTIFICATES_AND_AWARDS.map((a) => a.id)), []);
+  const builtInGalleryIds = useMemo(
+    () => new Set(buildBuiltInGalleryItems(projects).map((g) => g.id)),
+    [projects]
+  );
+
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const formContainerRef = useRef<HTMLFormElement | null>(null);
+
+  const scrollToForm = () => {
+    window.requestAnimationFrame(() => {
+      formContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
 
   const [activeTab, setActiveTab] = useState<AdminTab>('projects');
   const [searchQuery, setSearchQuery] = useState('');
@@ -155,6 +182,18 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
+    if (type === 'error') {
+      window.requestAnimationFrame(() => {
+        feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  };
+
+  const handleActionError = (err: unknown, fallbackMessage: string) => {
+    if (err instanceof CmsApiError && err.status === 401) {
+      void refreshAdminStatus();
+    }
+    showToast('error', err instanceof Error ? err.message : fallbackMessage);
   };
 
   const filteredProjects = useMemo(() => {
@@ -226,6 +265,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       verified: true,
     });
     setShowProjectForm(true);
+    scrollToForm();
   };
 
   const openEditProjectForm = (project: ProjectItem) => {
@@ -244,6 +284,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       verified: project.verified,
     });
     setShowProjectForm(true);
+    scrollToForm();
   };
 
   const handleQuickStatusChange = async (
@@ -259,7 +300,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       await refreshCmsData();
       showToast('success', `"${project.title}" updated to ${nextStatus}.`);
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not update project status.');
+      handleActionError(err, 'Could not update project status.');
     } finally {
       setIsBusy(false);
     }
@@ -280,22 +321,36 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       setEditingProjectId(null);
       showToast('success', editingProjectId ? 'Project updated and published.' : 'New project published.');
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not save project.');
+      handleActionError(err, 'Could not save project.');
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleDeleteProject = async (projectId: string) => {
-    if (!isAdminUser || !cmsProjectIds.has(projectId)) return;
+  const handleDeleteProject = async (projectId: string, resetOnly = false) => {
+    if (!isAdminUser) return;
+    const isBuiltIn = builtInProjectIds.has(projectId);
+    if (resetOnly && !cmsProjectIds.has(projectId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsProjectOverride(adminToken || '', projectId);
+      await deleteCmsProjectOverride(adminToken || '', projectId, {
+        hideBuiltIn: isBuiltIn && !resetOnly,
+        resetOnly,
+      });
+      if (editingProjectId === projectId) {
+        setShowProjectForm(false);
+        setEditingProjectId(null);
+      }
       await refreshCmsData();
-      showToast('success', 'Project entry removed from live CMS records.');
+      showToast(
+        'success',
+        resetOnly
+          ? 'Project restored to built-in default.'
+          : 'Project entry removed from live CMS records.'
+      );
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not delete project.');
+      handleActionError(err, 'Could not delete project.');
     } finally {
       setIsBusy(false);
     }
@@ -321,6 +376,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       showInScroll: true,
     });
     setShowAwardForm(true);
+    scrollToForm();
   };
 
   const openEditAwardForm = (item: AwardCertificateItem) => {
@@ -343,9 +399,12 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       pdfUrl: item.pdfUrl || '',
       summary: item.summary,
       quote: item.quote || '',
-      showInScroll: raw ? raw.showInScroll : false,
+      showInScroll: raw
+        ? raw.showInScroll
+        : SCROLL_CLIENTS_AND_AWARDS.some((s) => s.id === item.id),
     });
     setShowAwardForm(true);
+    scrollToForm();
   };
 
   const handleAwardSubmit = async (e: React.FormEvent) => {
@@ -366,22 +425,34 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
         editingAwardId ? 'Certificate / award updated.' : 'New certificate / award published.'
       );
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not save certificate.');
+      handleActionError(err, 'Could not save certificate.');
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleDeleteAward = async (awardId: string) => {
-    if (!isAdminUser || !cmsAwardIds.has(awardId)) return;
+  const handleDeleteAward = async (awardId: string, resetOnly = false) => {
+    if (!isAdminUser) return;
+    const isBuiltIn = builtInAwardIds.has(awardId);
+    if (resetOnly && !cmsAwardIds.has(awardId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsAward(adminToken || '', awardId);
+      await deleteCmsAward(adminToken || '', awardId, {
+        hideBuiltIn: isBuiltIn && !resetOnly,
+        resetOnly,
+      });
+      if (editingAwardId === awardId) {
+        setShowAwardForm(false);
+        setEditingAwardId(null);
+      }
       await refreshCmsData();
-      showToast('success', 'Certificate / award record deleted.');
+      showToast(
+        'success',
+        resetOnly ? 'Record restored to built-in default.' : 'Certificate / award record deleted.'
+      );
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not delete record.');
+      handleActionError(err, 'Could not delete record.');
     } finally {
       setIsBusy(false);
     }
@@ -400,6 +471,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       linkedProjectId: projects[0]?.id || '',
     });
     setShowGalleryForm(true);
+    scrollToForm();
   };
 
   const openEditGalleryForm = (item: GalleryItem) => {
@@ -414,6 +486,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       linkedProjectId: item.linkedProjectId || '',
     });
     setShowGalleryForm(true);
+    scrollToForm();
   };
 
   const handleGallerySubmit = async (e: React.FormEvent) => {
@@ -434,22 +507,49 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
         editingGalleryId ? 'Gallery photo updated.' : 'New photo published to Gallery.'
       );
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not save gallery photo.');
+      handleActionError(err, 'Could not save gallery photo.');
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleDeleteGallery = async (photoId: string) => {
-    if (!isAdminUser || !cmsGalleryIds.has(photoId)) return;
+  const handleDeleteGallery = async (photoId: string, resetOnly = false) => {
+    if (!isAdminUser) return;
+    const isBuiltIn = !cmsGalleryIds.has(photoId) || builtInGalleryIds.has(photoId);
+    if (resetOnly && !cmsGalleryIds.has(photoId)) return;
     setIsBusy(true);
     setFeedback(null);
     try {
-      await deleteCmsGalleryPhoto(adminToken || '', photoId);
+      await deleteCmsGalleryPhoto(adminToken || '', photoId, {
+        hideBuiltIn: isBuiltIn && !resetOnly,
+        resetOnly,
+      });
+      if (editingGalleryId === photoId) {
+        setShowGalleryForm(false);
+        setEditingGalleryId(null);
+      }
       await refreshCmsData();
-      showToast('success', 'Gallery photo removed.');
+      showToast(
+        'success',
+        resetOnly ? 'Gallery photo restored to built-in plate.' : 'Gallery photo removed.'
+      );
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not delete photo.');
+      handleActionError(err, 'Could not delete photo.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRestoreDefaults = async (collection: 'projects' | 'awards' | 'gallery') => {
+    if (!isAdminUser) return;
+    setIsBusy(true);
+    setFeedback(null);
+    try {
+      await restoreCmsCollection(adminToken || '', collection);
+      await refreshCmsData();
+      showToast('success', `Removed built-in ${collection} restored.`);
+    } catch (err) {
+      handleActionError(err, `Could not restore ${collection}.`);
     } finally {
       setIsBusy(false);
     }
@@ -705,31 +805,33 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
       <div className="corporate-container space-y-8">
         {/* Feedback Banner */}
-        {feedback && (
-          <div
-            role="status"
-            className={`p-4 rounded-[2px] border flex items-center justify-between gap-4 text-xs sm:text-sm ${
-              feedback.type === 'success'
-                ? 'bg-[#F0FDF4] border-[#15803D]/30 text-[#166534]'
-                : 'bg-[#FEF2F2] border-[#DC2626]/30 text-[#991B1B]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Icon
-                name={feedback.type === 'success' ? 'check-circle' : 'shield-check'}
-                className="ks-icon ks-icon--md shrink-0"
-              />
-              <span>{feedback.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="text-xs font-semibold underline shrink-0"
+        <div ref={feedbackRef}>
+          {feedback && (
+            <div
+              role="status"
+              className={`p-4 rounded-[2px] border flex items-center justify-between gap-4 text-xs sm:text-sm ${
+                feedback.type === 'success'
+                  ? 'bg-[#F0FDF4] border-[#15803D]/30 text-[#166534]'
+                  : 'bg-[#FEF2F2] border-[#DC2626]/30 text-[#991B1B]'
+              }`}
             >
-              Dismiss
-            </button>
-          </div>
-        )}
+              <div className="flex items-center gap-2.5">
+                <Icon
+                  name={feedback.type === 'success' ? 'check-circle' : 'shield-check'}
+                  className="ks-icon ks-icon--md shrink-0"
+                />
+                <span>{feedback.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="text-xs font-semibold underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Section Tabs + Search + Primary Add Button */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#292B27]/12">
@@ -785,6 +887,37 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               className="min-h-[44px] px-3.5 py-2 bg-white border border-[#292B27]/20 rounded-[2px] text-sm text-[#292B27] focus:outline-none focus:border-[#343A24]"
             />
 
+            {activeTab === 'projects' && deletedProjectIds.size > 0 && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleRestoreDefaults('projects')}
+                className="ks-btn ks-btn--subtle shrink-0"
+              >
+                Restore Removed ({deletedProjectIds.size})
+              </button>
+            )}
+            {activeTab === 'awards' && deletedAwardIds.size > 0 && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleRestoreDefaults('awards')}
+                className="ks-btn ks-btn--subtle shrink-0"
+              >
+                Restore Removed ({deletedAwardIds.size})
+              </button>
+            )}
+            {activeTab === 'gallery' && deletedGalleryIds.size > 0 && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleRestoreDefaults('gallery')}
+                className="ks-btn ks-btn--subtle shrink-0"
+              >
+                Restore Removed ({deletedGalleryIds.size})
+              </button>
+            )}
+
             {activeTab === 'projects' && (
               <button
                 type="button"
@@ -823,6 +956,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
           <div className="space-y-6">
             {showProjectForm && (
               <form
+                ref={formContainerRef}
                 onSubmit={handleProjectSubmit}
                 className="bg-white border border-[#343A24]/25 rounded-[2px] p-6 sm:p-8 space-y-5"
               >
@@ -837,7 +971,10 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowProjectForm(false)}
+                    onClick={() => {
+                      setShowProjectForm(false);
+                      setEditingProjectId(null);
+                    }}
                     className="ks-btn ks-btn--subtle"
                   >
                     Cancel
@@ -1142,18 +1279,28 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         Edit
                       </button>
 
-                      {isCustomOrOverridden && (
+                      {isCustomOrOverridden && builtInProjectIds.has(project.id) && (
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleDeleteProject(project.id)}
-                          className="min-h-[44px] px-3 py-2 border border-[#DC2626]/25 text-[#991B1B] hover:bg-[#FEF2F2] rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5"
-                          title="Delete or reset to default"
+                          onClick={() => void handleDeleteProject(project.id, true)}
+                          className="ks-btn ks-btn--subtle"
+                          title="Reset edits back to built-in default"
                         >
-                          <Icon name="trash" className="ks-icon" />
-                          Remove
+                          Reset
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDeleteProject(project.id)}
+                        className="min-h-[44px] px-3 py-2 border border-[#DC2626]/25 text-[#991B1B] hover:bg-[#FEF2F2] rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5"
+                        title="Remove project from website"
+                      >
+                        <Icon name="trash" className="ks-icon" />
+                        Remove
+                      </button>
                     </div>
                   </article>
                 );
@@ -1167,6 +1314,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
           <div className="space-y-6">
             {showAwardForm && (
               <form
+                ref={formContainerRef}
                 onSubmit={handleAwardSubmit}
                 className="bg-white border border-[#343A24]/25 rounded-[2px] p-6 sm:p-8 space-y-5"
               >
@@ -1183,7 +1331,10 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowAwardForm(false)}
+                    onClick={() => {
+                      setShowAwardForm(false);
+                      setEditingAwardId(null);
+                    }}
                     className="ks-btn ks-btn--subtle"
                   >
                     Cancel
@@ -1453,17 +1604,26 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         <Icon name="edit" className="ks-icon" />
                         Edit
                       </button>
-                      {isCustomOrOverridden && (
+                      {isCustomOrOverridden && builtInAwardIds.has(item.id) && (
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleDeleteAward(item.id)}
-                          className="min-h-[44px] px-3 py-2 border border-[#DC2626]/25 text-[#991B1B] hover:bg-[#FEF2F2] rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5"
+                          onClick={() => void handleDeleteAward(item.id, true)}
+                          className="ks-btn ks-btn--subtle"
+                          title="Reset edits back to built-in default"
                         >
-                          <Icon name="trash" className="ks-icon" />
-                          Remove
+                          Reset
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDeleteAward(item.id)}
+                        className="min-h-[44px] px-3 py-2 border border-[#DC2626]/25 text-[#991B1B] hover:bg-[#FEF2F2] rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <Icon name="trash" className="ks-icon" />
+                        Remove
+                      </button>
                     </div>
                   </article>
                 );
@@ -1477,6 +1637,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
           <div className="space-y-6">
             {showGalleryForm && (
               <form
+                ref={formContainerRef}
                 onSubmit={handleGallerySubmit}
                 className="bg-white border border-[#343A24]/25 rounded-[2px] p-6 sm:p-8 space-y-5"
               >
@@ -1491,7 +1652,10 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowGalleryForm(false)}
+                    onClick={() => {
+                      setShowGalleryForm(false);
+                      setEditingGalleryId(null);
+                    }}
                     className="ks-btn ks-btn--subtle"
                   >
                     Cancel
@@ -1695,7 +1859,17 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         Edit
                       </button>
 
-                      {isCustomOrOverridden ? (
+                      <div className="flex items-center gap-3">
+                        {isCustomOrOverridden && builtInGalleryIds.has(item.id) && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDeleteGallery(item.id, true)}
+                            className="text-xs font-semibold text-[#595B53] hover:underline"
+                          >
+                            Reset
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={isBusy}
@@ -1705,9 +1879,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                           <Icon name="trash" className="ks-icon" />
                           Remove
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-[#595B53]">Built-in Plate</span>
-                      )}
+                      </div>
                     </div>
                   </article>
                 );

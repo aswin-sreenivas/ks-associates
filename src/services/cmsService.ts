@@ -120,19 +120,29 @@ function clipText(val: string, max: number): string {
   return val.trim().slice(0, max);
 }
 
+export class CmsApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'CmsApiError';
+    this.status = status;
+  }
+}
+
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     if (res.status === 403) {
-      throw new Error(
-        'Session or access check expired (403). Please reload this page and sign in again.'
+      throw new CmsApiError(
+        'Session or access check expired (403). Please reload this page and sign in again.',
+        403
       );
     }
-    throw new Error(`Unexpected server response (${res.status}).`);
+    throw new CmsApiError(`Unexpected server response (${res.status}).`, res.status);
   }
   const data = (await res.json()) as T & { error?: string };
   if (!res.ok) {
-    throw new Error(data.error || `Request failed with status ${res.status}.`);
+    throw new CmsApiError(data.error || `Request failed with status ${res.status}.`, res.status);
   }
   return data;
 }
@@ -205,6 +215,7 @@ export async function fetchAdminStatus(token?: string | null): Promise<AdminStat
   try {
     const res = await fetch('/api/admin/status', {
       method: 'GET',
+      cache: 'no-store',
       credentials: 'same-origin',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
@@ -266,29 +277,43 @@ export async function logoutAdminSession(token: string | null): Promise<void> {
   }
 }
 
+export interface DeletedCmsIds {
+  projects: string[];
+  awards: string[];
+  gallery: string[];
+}
+
 export async function fetchAllCmsCollections(): Promise<{
   projects: CmsProjectDoc[];
   awards: CmsAwardDoc[];
   gallery: CmsGalleryDoc[];
+  deleted: DeletedCmsIds;
 }> {
+  const emptyDeleted: DeletedCmsIds = { projects: [], awards: [], gallery: [] };
   try {
-    const res = await fetch('/api/cms', { method: 'GET' });
+    const res = await fetch('/api/cms', { method: 'GET', cache: 'no-store' });
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.includes('application/json')) {
-      return { projects: [], awards: [], gallery: [] };
+      return { projects: [], awards: [], gallery: [], deleted: emptyDeleted };
     }
     const data = (await res.json()) as {
       projects?: CmsProjectDoc[];
       awards?: CmsAwardDoc[];
       gallery?: CmsGalleryDoc[];
+      deleted?: Partial<DeletedCmsIds>;
     };
     return {
       projects: Array.isArray(data.projects) ? data.projects : [],
       awards: Array.isArray(data.awards) ? data.awards : [],
       gallery: Array.isArray(data.gallery) ? data.gallery : [],
+      deleted: {
+        projects: Array.isArray(data.deleted?.projects) ? data.deleted.projects : [],
+        awards: Array.isArray(data.deleted?.awards) ? data.deleted.awards : [],
+        gallery: Array.isArray(data.deleted?.gallery) ? data.deleted.gallery : [],
+      },
     };
   } catch {
-    return { projects: [], awards: [], gallery: [] };
+    return { projects: [], awards: [], gallery: [], deleted: emptyDeleted };
   }
 }
 
@@ -378,8 +403,18 @@ export async function updateCmsProjectStatus(
   await parseJsonResponse(res);
 }
 
-export async function deleteCmsProjectOverride(token: string, projectId: string): Promise<void> {
-  const res = await fetch(`/api/cms/projects/${encodeURIComponent(projectId)}`, {
+export interface DeleteCmsOptions {
+  hideBuiltIn?: boolean;
+  resetOnly?: boolean;
+}
+
+export async function deleteCmsProjectOverride(
+  token: string,
+  projectId: string,
+  options?: DeleteCmsOptions
+): Promise<void> {
+  const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
+  const res = await fetch(`/api/cms/projects/${encodeURIComponent(projectId)}${query}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: buildAuthHeaders(token),
@@ -456,8 +491,13 @@ export async function saveCmsAward(token: string, input: SaveAwardInput): Promis
   await parseJsonResponse(res);
 }
 
-export async function deleteCmsAward(token: string, awardId: string): Promise<void> {
-  const res = await fetch(`/api/cms/awards/${encodeURIComponent(awardId)}`, {
+export async function deleteCmsAward(
+  token: string,
+  awardId: string,
+  options?: DeleteCmsOptions
+): Promise<void> {
+  const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
+  const res = await fetch(`/api/cms/awards/${encodeURIComponent(awardId)}${query}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: buildAuthHeaders(token),
@@ -514,11 +554,30 @@ export async function saveCmsGalleryPhoto(
   await parseJsonResponse(res);
 }
 
-export async function deleteCmsGalleryPhoto(token: string, photoId: string): Promise<void> {
-  const res = await fetch(`/api/cms/gallery/${encodeURIComponent(photoId)}`, {
+export async function deleteCmsGalleryPhoto(
+  token: string,
+  photoId: string,
+  options?: DeleteCmsOptions
+): Promise<void> {
+  const query = options?.resetOnly ? '?reset=1' : options?.hideBuiltIn ? '?builtin=1' : '';
+  const res = await fetch(`/api/cms/gallery/${encodeURIComponent(photoId)}${query}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: buildAuthHeaders(token),
+  });
+  await parseJsonResponse(res);
+}
+
+export async function restoreCmsCollection(
+  token: string,
+  collection: 'projects' | 'awards' | 'gallery',
+  id?: string
+): Promise<void> {
+  const res = await fetch('/api/cms/restore', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: buildAuthHeaders(token, true),
+    body: JSON.stringify(id ? { collection, id } : { collection }),
   });
   await parseJsonResponse(res);
 }

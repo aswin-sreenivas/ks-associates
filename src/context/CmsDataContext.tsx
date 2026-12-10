@@ -33,6 +33,9 @@ interface CmsDataContextValue {
   cmsProjectIds: Set<string>;
   cmsAwardIds: Set<string>;
   cmsGalleryIds: Set<string>;
+  deletedProjectIds: Set<string>;
+  deletedAwardIds: Set<string>;
+  deletedGalleryIds: Set<string>;
   cmsAwardsRaw: Map<string, CmsAwardDoc>;
   isLoadingCms: boolean;
   cmsError: string | null;
@@ -58,6 +61,9 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   cmsProjectIds: new Set(),
   cmsAwardIds: new Set(),
   cmsGalleryIds: new Set(),
+  deletedProjectIds: new Set(),
+  deletedAwardIds: new Set(),
+  deletedGalleryIds: new Set(),
   cmsAwardsRaw: new Map(),
   isLoadingCms: false,
   cmsError: null,
@@ -168,6 +174,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [cmsProjects, setCmsProjects] = useState<CmsProjectDoc[]>([]);
   const [cmsAwards, setCmsAwards] = useState<CmsAwardDoc[]>([]);
   const [cmsGallery, setCmsGallery] = useState<CmsGalleryDoc[]>([]);
+  const [deletedProjects, setDeletedProjects] = useState<string[]>([]);
+  const [deletedAwards, setDeletedAwards] = useState<string[]>([]);
+  const [deletedGallery, setDeletedGallery] = useState<string[]>([]);
   const [isLoadingCms, setIsLoadingCms] = useState(false);
   const [cmsError, setCmsError] = useState<string | null>(null);
 
@@ -192,6 +201,15 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCmsProjects((prev) => (prev.length === 0 && data.projects.length === 0 ? prev : data.projects));
       setCmsAwards((prev) => (prev.length === 0 && data.awards.length === 0 ? prev : data.awards));
       setCmsGallery((prev) => (prev.length === 0 && data.gallery.length === 0 ? prev : data.gallery));
+      setDeletedProjects((prev) =>
+        prev.length === 0 && data.deleted.projects.length === 0 ? prev : data.deleted.projects
+      );
+      setDeletedAwards((prev) =>
+        prev.length === 0 && data.deleted.awards.length === 0 ? prev : data.deleted.awards
+      );
+      setDeletedGallery((prev) =>
+        prev.length === 0 && data.deleted.gallery.length === 0 ? prev : data.deleted.gallery
+      );
     } catch (error) {
       if (!opts?.silent) {
         setCmsError(error instanceof Error ? error.message : 'Unable to sync live updates.');
@@ -276,6 +294,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       void fetchAdminStatus(adminToken).then((status) => {
         if (cancelled) return;
+        if (status.authMode === 'unavailable') return;
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
         if (status.authenticated && status.username) {
@@ -346,17 +365,21 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const cmsProjectIds = useMemo(() => new Set(cmsProjects.map((p) => p.id)), [cmsProjects]);
   const cmsAwardIds = useMemo(() => new Set(cmsAwards.map((a) => a.id)), [cmsAwards]);
   const cmsGalleryIds = useMemo(() => new Set(cmsGallery.map((g) => g.id)), [cmsGallery]);
+  const deletedProjectIds = useMemo(() => new Set(deletedProjects), [deletedProjects]);
+  const deletedAwardIds = useMemo(() => new Set(deletedAwards), [deletedAwards]);
+  const deletedGalleryIds = useMemo(() => new Set(deletedGallery), [deletedGallery]);
   const cmsAwardsRaw = useMemo(
     () => new Map(cmsAwards.map((a) => [a.id, a])),
     [cmsAwards]
   );
 
   const projects = useMemo<ProjectItem[]>(() => {
-    if (cmsProjects.length === 0) return PROJECTS;
+    const visibleBuiltIn = PROJECTS.filter((p) => !deletedProjectIds.has(p.id));
+    if (cmsProjects.length === 0) return visibleBuiltIn;
     const byId = new Map(cmsProjects.map((p) => [p.id, p]));
     const builtInIds = new Set(PROJECTS.map((p) => p.id));
 
-    const mergedBuiltIn = PROJECTS.map((base) => {
+    const mergedBuiltIn = visibleBuiltIn.map((base) => {
       const override = byId.get(base.id);
       return override ? mapCmsProject(override, base) : base;
     });
@@ -366,14 +389,15 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .map((p) => mapCmsProject(p));
 
     return [...addedCustom, ...mergedBuiltIn];
-  }, [cmsProjects]);
+  }, [cmsProjects, deletedProjectIds]);
 
   const awards = useMemo<AwardCertificateItem[]>(() => {
-    if (cmsAwards.length === 0) return CERTIFICATES_AND_AWARDS;
+    const visibleBuiltIn = CERTIFICATES_AND_AWARDS.filter((a) => !deletedAwardIds.has(a.id));
+    if (cmsAwards.length === 0) return visibleBuiltIn;
     const byId = new Map(cmsAwards.map((a) => [a.id, a]));
     const builtInIds = new Set(CERTIFICATES_AND_AWARDS.map((a) => a.id));
 
-    const mergedBuiltIn = CERTIFICATES_AND_AWARDS.map((base) => {
+    const mergedBuiltIn = visibleBuiltIn.map((base) => {
       const override = byId.get(base.id);
       return override ? mapCmsAward(override, base) : base;
     });
@@ -383,24 +407,31 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .map((a) => mapCmsAward(a));
 
     return [...addedCustom, ...mergedBuiltIn];
-  }, [cmsAwards]);
+  }, [cmsAwards, deletedAwardIds]);
 
   const scrollRecords = useMemo<AwardCertificateItem[]>(() => {
     const featuredCustom = cmsAwards
-      .filter((a) => a.showInScroll && !SCROLL_CLIENTS_AND_AWARDS.some((s) => s.id === a.id))
+      .filter(
+        (a) =>
+          a.showInScroll &&
+          !SCROLL_CLIENTS_AND_AWARDS.some((s) => s.id === a.id) &&
+          !deletedAwardIds.has(a.id)
+      )
       .map((a) => mapCmsAward(a));
 
     const byId = new Map(cmsAwards.map((a) => [a.id, a]));
-    const updatedBase = SCROLL_CLIENTS_AND_AWARDS.map((base) => {
-      const override = byId.get(base.id);
-      return override ? mapCmsAward(override, base) : base;
-    });
+    const updatedBase = SCROLL_CLIENTS_AND_AWARDS.filter((base) => !deletedAwardIds.has(base.id)).map(
+      (base) => {
+        const override = byId.get(base.id);
+        return override ? mapCmsAward(override, base) : base;
+      }
+    );
 
     return [...featuredCustom, ...updatedBase];
-  }, [cmsAwards]);
+  }, [cmsAwards, deletedAwardIds]);
 
   const galleryItems = useMemo<GalleryItem[]>(() => {
-    const baseItems = buildBuiltInGalleryItems(projects);
+    const baseItems = buildBuiltInGalleryItems(projects).filter((b) => !deletedGalleryIds.has(b.id));
     if (cmsGallery.length === 0) return baseItems;
     const byId = new Map(cmsGallery.map((g) => [g.id, g]));
     const baseIds = new Set(baseItems.map((b) => b.id));
@@ -411,11 +442,11 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
 
     const addedCustom = cmsGallery
-      .filter((g) => !baseIds.has(g.id))
+      .filter((g) => !baseIds.has(g.id) && !deletedGalleryIds.has(g.id))
       .map((g) => mapCmsGallery(g));
 
     return [...addedCustom, ...mergedBase];
-  }, [projects, cmsGallery]);
+  }, [projects, cmsGallery, deletedGalleryIds]);
 
   const value = useMemo<CmsDataContextValue>(
     () => ({
@@ -426,6 +457,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cmsProjectIds,
       cmsAwardIds,
       cmsGalleryIds,
+      deletedProjectIds,
+      deletedAwardIds,
+      deletedGalleryIds,
       cmsAwardsRaw,
       isLoadingCms,
       cmsError,
@@ -450,6 +484,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cmsProjectIds,
       cmsAwardIds,
       cmsGalleryIds,
+      deletedProjectIds,
+      deletedAwardIds,
+      deletedGalleryIds,
       cmsAwardsRaw,
       isLoadingCms,
       cmsError,

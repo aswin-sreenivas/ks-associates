@@ -18,7 +18,6 @@ const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 15;
-const TOKEN_SIGNING_KEY = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const ADMIN_COOKIE_NAME = 'ks_admin_session';
 
 const VALID_PROJECT_TYPES = new Set([
@@ -82,23 +81,23 @@ function verifyScryptPassword(password: string, salt: string, expectedHex: strin
   return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
-function signToken(payload: TokenPayload): string {
+function signToken(payload: TokenPayload, signingKey: string): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', TOKEN_SIGNING_KEY)
+    .createHmac('sha256', signingKey)
     .update(encoded, 'utf8')
     .digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-function verifySignedToken(token: string): TokenPayload | null {
+function verifySignedToken(token: string, signingKey: string): TokenPayload | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', TOKEN_SIGNING_KEY)
+    .createHmac('sha256', signingKey)
     .update(encoded, 'utf8')
     .digest('base64url');
 
@@ -148,10 +147,19 @@ function sanitizeSlugId(raw: unknown, prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}`;
 }
 
+function isSafeLocalAssetPath(value: string): boolean {
+  if (value.includes('..') || /\s/.test(value)) return false;
+  return (
+    value.startsWith('/assets/') ||
+    value.startsWith('/src/assets/') ||
+    value.startsWith('/og-')
+  );
+}
+
 function isValidImageSource(value: string): boolean {
   if (!value || value.length > 250000) return false;
   if (SAFE_DATA_IMAGE_PATTERN.test(value)) return true;
-  if (value.startsWith('/assets/') && !value.includes('..') && !/\s/.test(value)) {
+  if (isSafeLocalAssetPath(value)) {
     return true;
   }
   try {
@@ -165,7 +173,7 @@ function isValidImageSource(value: string): boolean {
 function isValidOptionalPdfUrl(value: string): boolean {
   if (!value) return true;
   if (value.length > 2048) return false;
-  if (value.startsWith('/assets/') && !value.includes('..') && !/\s/.test(value)) {
+  if (isSafeLocalAssetPath(value)) {
     return true;
   }
   try {
@@ -246,8 +254,42 @@ function initDatabase(dbFilePath: string): DatabaseSync {
       createdAt INTEGER NOT NULL,
       updatedAt INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS cms_deleted (
+      collection TEXT NOT NULL,
+      id TEXT NOT NULL,
+      deletedBy TEXT NOT NULL,
+      deletedAt INTEGER NOT NULL,
+      PRIMARY KEY (collection, id)
+    );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
   return db;
+}
+
+function resolveTokenSigningKey(db: DatabaseSync): string {
+  const envSecret = (process.env.SESSION_SECRET || '').trim();
+  if (envSecret) return envSecret;
+
+  const existing = db
+    .prepare("SELECT value FROM app_settings WHERE key = 'session_secret'")
+    .get() as { value: string } | undefined;
+  if (existing?.value) {
+    return existing.value;
+  }
+
+  const generated = crypto.randomBytes(32).toString('hex');
+  db.prepare(
+    "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('session_secret', ?)"
+  ).run(generated);
+  const stored = db
+    .prepare("SELECT value FROM app_settings WHERE key = 'session_secret'")
+    .get() as { value: string } | undefined;
+  return stored?.value || generated;
 }
 
 export interface CreateServerOptions {
@@ -261,6 +303,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     process.env.CMS_DB_PATH ||
     path.resolve(process.cwd(), 'data', 'cms.db');
   const db = initDatabase(dbFilePath);
+  const tokenSigningKey = resolveTokenSigningKey(db);
 
   const app = express();
   app.disable('x-powered-by');
@@ -469,7 +512,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     const token = match ? match[1] : extractCookieToken(req);
     if (!token) return null;
-    const payload = verifySignedToken(token);
+    const payload = verifySignedToken(token, tokenSigningKey);
     if (!payload) return null;
     if (revokedTokens.has(payload.jti)) return null;
 
@@ -575,14 +618,17 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
     clearFailedAttempts(req);
     const fp = sha256Hex(`claimed:${rawUsername.toLowerCase()}:${passwordHash}`).slice(0, 24);
-    const token = signToken({
-      sub: rawUsername,
-      mode: 'claimed',
-      fp,
-      iat: now,
-      exp: now + SESSION_TTL_MS,
-      jti: crypto.randomUUID(),
-    });
+    const token = signToken(
+      {
+        sub: rawUsername,
+        mode: 'claimed',
+        fp,
+        iat: now,
+        exp: now + SESSION_TTL_MS,
+        jti: crypto.randomUUID(),
+      },
+      tokenSigningKey
+    );
 
     setSessionCookie(req, res, token);
     res.status(201).json({
@@ -638,14 +684,17 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
     clearFailedAttempts(req);
     const now = Date.now();
-    const token = signToken({
-      sub: source.username,
-      mode: source.mode,
-      fp: source.fp,
-      iat: now,
-      exp: now + SESSION_TTL_MS,
-      jti: crypto.randomUUID(),
-    });
+    const token = signToken(
+      {
+        sub: source.username,
+        mode: source.mode,
+        fp: source.fp,
+        iat: now,
+        exp: now + SESSION_TTL_MS,
+        jti: crypto.randomUUID(),
+      },
+      tokenSigningKey
+    );
 
     setSessionCookie(req, res, token);
     res.json({
@@ -688,7 +737,17 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         .prepare('SELECT * FROM cms_gallery ORDER BY updatedAt DESC LIMIT 100')
         .all();
 
-      res.json({ projects, awards, gallery });
+      const deletedRows = db
+        .prepare('SELECT collection, id FROM cms_deleted')
+        .all() as Array<{ collection: string; id: string }>;
+
+      const deleted = {
+        projects: deletedRows.filter((r) => r.collection === 'projects').map((r) => r.id),
+        awards: deletedRows.filter((r) => r.collection === 'awards').map((r) => r.id),
+        gallery: deletedRows.filter((r) => r.collection === 'gallery').map((r) => r.id),
+      };
+
+      res.json({ projects, awards, gallery, deleted });
     } catch {
       res.status(500).json({ error: 'Unable to load website CMS records.' });
     }
@@ -799,6 +858,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       );
     }
 
+    db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('projects', docId);
     res.json({ ok: true, id: docId });
   });
 
@@ -827,6 +887,10 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         status,
         actor,
         now,
+        projectId
+      );
+      db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run(
+        'projects',
         projectId
       );
       res.json({ ok: true, id: projectId });
@@ -888,16 +952,23 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       now
     );
 
+    db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('projects', projectId);
     res.json({ ok: true, id: projectId });
   });
 
-  app.delete('/api/cms/projects/:id', requireAdminAuth, (req, res) => {
+  app.delete('/api/cms/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
     const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(projectId) || projectId.length < 2 || projectId.length > 80) {
       res.status(400).json({ error: 'Invalid project identifier.' });
       return;
     }
     db.prepare('DELETE FROM cms_projects WHERE id = ?').run(projectId);
+    const shouldHideBuiltIn = req.query.builtin === '1' && req.query.reset !== '1';
+    if (shouldHideBuiltIn) {
+      db.prepare(
+        'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
+      ).run('projects', projectId, req.adminUser?.username || 'admin', Date.now());
+    }
     res.json({ ok: true });
   });
 
@@ -1012,16 +1083,23 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       );
     }
 
+    db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('awards', docId);
     res.json({ ok: true, id: docId });
   });
 
-  app.delete('/api/cms/awards/:id', requireAdminAuth, (req, res) => {
+  app.delete('/api/cms/awards/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
     const awardId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(awardId) || awardId.length < 2 || awardId.length > 80) {
       res.status(400).json({ error: 'Invalid award identifier.' });
       return;
     }
     db.prepare('DELETE FROM cms_awards WHERE id = ?').run(awardId);
+    const shouldHideBuiltIn = req.query.builtin === '1' && req.query.reset !== '1';
+    if (shouldHideBuiltIn) {
+      db.prepare(
+        'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
+      ).run('awards', awardId, req.adminUser?.username || 'admin', Date.now());
+    }
     res.json({ ok: true });
   });
 
@@ -1101,16 +1179,43 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       );
     }
 
+    db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('gallery', docId);
     res.json({ ok: true, id: docId });
   });
 
-  app.delete('/api/cms/gallery/:id', requireAdminAuth, (req, res) => {
+  app.delete('/api/cms/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
     const photoId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(photoId) || photoId.length < 2 || photoId.length > 80) {
       res.status(400).json({ error: 'Invalid gallery photo identifier.' });
       return;
     }
     db.prepare('DELETE FROM cms_gallery WHERE id = ?').run(photoId);
+    const shouldHideBuiltIn = req.query.builtin === '1' && req.query.reset !== '1';
+    if (shouldHideBuiltIn) {
+      db.prepare(
+        'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
+      ).run('gallery', photoId, req.adminUser?.username || 'admin', Date.now());
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/cms/restore', requireAdminAuth, (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const collection = typeof body.collection === 'string' ? body.collection : '';
+    const itemId = typeof body.id === 'string' ? body.id.trim() : '';
+    if (collection !== 'projects' && collection !== 'awards' && collection !== 'gallery') {
+      res.status(400).json({ error: 'Invalid collection.' });
+      return;
+    }
+    if (itemId) {
+      if (!ID_PATTERN.test(itemId) || itemId.length < 2 || itemId.length > 80) {
+        res.status(400).json({ error: 'Invalid item identifier.' });
+        return;
+      }
+      db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run(collection, itemId);
+    } else {
+      db.prepare('DELETE FROM cms_deleted WHERE collection = ?').run(collection);
+    }
     res.json({ ok: true });
   });
 
