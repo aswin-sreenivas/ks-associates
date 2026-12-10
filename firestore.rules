@@ -33,13 +33,17 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isVerifiedEmail()
-        && request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com';
+      return isVerifiedEmail() && (
+        request.auth.token.email.lower() == 'aswin.sreenivas005@gmail.com'
+        || request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com'
+        || request.auth.token.email.lower() == 'ksassociatesferoke@gmail.com'
+      );
     }
 
     function isAdmin() {
       return isVerifiedEmail() && (
-        request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com'
+        request.auth.token.email.lower() == 'aswin.sreenivas005@gmail.com'
+        || request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com'
         || request.auth.token.email.lower() == 'ksassociatesferoke@gmail.com'
         || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
@@ -146,6 +150,18 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidCmsDeletedMarker(data, docId) {
+      return data.keys().hasAll(['id', 'collection', 'itemId', 'deletedBy', 'deletedAt'])
+        && data.keys().hasOnly(['id', 'collection', 'itemId', 'deletedBy', 'deletedAt'])
+        && data.id == docId
+        && data.id is string && data.id.size() >= 4 && data.id.size() <= 100 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.collection in ['projects', 'awards', 'gallery']
+        && data.itemId is string && data.itemId.size() >= 2 && data.itemId.size() <= 80 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == data.collection + '_' + data.itemId
+        && data.deletedBy is string && data.deletedBy == request.auth.uid && data.deletedBy.size() <= 128 && data.deletedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.deletedAt == request.time;
+    }
+
     function isValidAdminMember(data, docId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
@@ -229,6 +245,21 @@ service cloud.firestore {
         ])
         && isAdmin();
       allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    match /cms_deleted/{markerId} {
+      allow get: if isValidId(markerId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(markerId)
+        && isValidCmsDeletedMarker(incoming(), markerId)
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(markerId)
+        && isValidCmsDeletedMarker(incoming(), markerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deletedBy', 'deletedAt'])
+        && isAdmin();
+      allow delete: if isValidId(markerId) && isAdmin();
     }
 
     match /admins/{adminUid} {
