@@ -271,7 +271,17 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       try {
-        const res = await loginAdminWithCredentials(trimmedUser, password);
+        let res;
+        try {
+          res = await loginAdminWithCredentials(trimmedUser, password);
+        } catch (firstErr) {
+          if (firstErr instanceof CmsApiError && firstErr.status >= 500) {
+            await new Promise((resolve) => setTimeout(resolve, 450));
+            res = await loginAdminWithCredentials(trimmedUser, password);
+          } else {
+            throw firstErr;
+          }
+        }
         clearLocalCmsStore();
         writeStoredAdminSession({ username: res.username, token: res.token });
         adminTokenRef.current = res.token;

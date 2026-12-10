@@ -765,6 +765,7 @@ async function initDatabase(dbFilePath: string): Promise<DatabaseSync> {
     const db = new SqliteDatabaseSync(dbFilePath);
     db.exec(`
     PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS admin_credentials (
@@ -1161,7 +1162,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
     const acceptEncoding = String(req.headers['accept-encoding'] || '');
     const supportsGzip = /\bgzip\b/i.test(acceptEncoding);
-    if (isVercel || !supportsGzip || req.method === 'HEAD') {
+    if (isVercel || req.path.startsWith('/api') || !supportsGzip || req.method === 'HEAD') {
       next();
       return;
     }
@@ -1178,6 +1179,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     const initCompression = () => {
       if (headersChecked) return;
       headersChecked = true;
+      if (res.headersSent) return;
       if (res.statusCode === 204 || res.statusCode === 304 || res.statusCode < 200) return;
       if (res.getHeader('content-encoding')) return;
       const contentType = String(res.getHeader('content-type') || '');
@@ -1198,6 +1200,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       });
       gzipStream.on('end', () => {
         origEnd();
+      });
+      gzipStream.on('error', () => {
+        gzipStream = null;
       });
     };
 
@@ -2305,6 +2310,22 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('API error:', err);
+    if (res.headersSent) return;
+    const statusCode =
+      typeof (err as { status?: unknown })?.status === 'number'
+        ? (err as { status: number }).status
+        : 500;
+    const message =
+      statusCode === 400
+        ? 'Invalid request payload.'
+        : err instanceof Error && err.message
+          ? err.message
+          : 'Internal server error.';
+    res.status(statusCode).json({ error: message });
   });
 
   // ==================== FRONTEND SERVING (DEV VITE / PROD DIST) ====================
