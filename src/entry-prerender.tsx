@@ -11,7 +11,6 @@ import { Footer } from './components/Footer';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SvgSprite } from './components/Icon';
-import { Home } from './pages/Home';
 import { AppRoute, VALID_PAGE_ROUTES } from './types/app';
 import { CmsDataProvider } from './context/CmsDataContext';
 import {
@@ -29,6 +28,7 @@ async function renderRouteHtml(route: AppRoute): Promise<string> {
   let routeElement: React.ReactElement;
 
   if (route === 'home') {
+    const { Home } = await import('./pages/Home');
     routeElement = (
       <Home onNavigate={noop} onOpenProjectModal={noop} onOpenContactModal={noop} />
     );

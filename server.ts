@@ -7,6 +7,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -185,9 +186,10 @@ function isValidOptionalPdfUrl(value: string): boolean {
 }
 
 function initDatabase(dbFilePath: string): DatabaseSync {
-  fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
-  const db = new DatabaseSync(dbFilePath);
-  db.exec(`
+  try {
+    fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
+    const db = new DatabaseSync(dbFilePath);
+    db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
 
@@ -268,12 +270,27 @@ function initDatabase(dbFilePath: string): DatabaseSync {
       value TEXT NOT NULL
     );
   `);
-  return db;
+    return db;
+  } catch (err) {
+    const tmpFallback = path.join(os.tmpdir(), 'ks-associates', 'cms.db');
+    if (dbFilePath !== tmpFallback) {
+      return initDatabase(tmpFallback);
+    }
+    throw err;
+  }
 }
 
 function resolveTokenSigningKey(db: DatabaseSync): string {
   const envSecret = (process.env.SESSION_SECRET || '').trim();
   if (envSecret) return envSecret;
+
+  if (process.env.VERCEL) {
+    const adminUser = (process.env.ADMIN_USERNAME || '').trim();
+    const adminPass = process.env.ADMIN_PASSWORD || '';
+    if (adminUser && adminPass) {
+      return sha256Hex(`vercel-session:${adminUser.toLowerCase()}:${adminPass}`);
+    }
+  }
 
   const existing = db
     .prepare("SELECT value FROM app_settings WHERE key = 'session_secret'")
@@ -298,10 +315,11 @@ export interface CreateServerOptions {
 }
 
 export async function createServerApp(options: CreateServerOptions = {}) {
-  const dbFilePath =
-    options.dbPath ||
-    process.env.CMS_DB_PATH ||
-    path.resolve(process.cwd(), 'data', 'cms.db');
+  const isVercel = Boolean(process.env.VERCEL);
+  const defaultDbPath = isVercel
+    ? path.join(os.tmpdir(), 'ks-associates', 'cms.db')
+    : path.resolve(process.cwd(), 'data', 'cms.db');
+  const dbFilePath = options.dbPath || process.env.CMS_DB_PATH || defaultDbPath;
   const db = initDatabase(dbFilePath);
   const tokenSigningKey = resolveTokenSigningKey(db);
 
@@ -315,7 +333,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
     const acceptEncoding = String(req.headers['accept-encoding'] || '');
     const supportsGzip = /\bgzip\b/i.test(acceptEncoding);
-    if (!supportsGzip || req.method === 'HEAD') {
+    if (isVercel || !supportsGzip || req.method === 'HEAD') {
       next();
       return;
     }
@@ -1224,10 +1242,11 @@ export async function createServerApp(options: CreateServerOptions = {}) {
   });
 
   // ==================== FRONTEND SERVING (DEV VITE / PROD DIST) ====================
-  const isProd = options.forceStatic || process.env.NODE_ENV === 'production';
+  const isProd = options.forceStatic || process.env.NODE_ENV === 'production' || isVercel;
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+    const viteModule = 'vite';
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ viteModule);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
