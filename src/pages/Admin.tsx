@@ -77,6 +77,8 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     authReady,
     authMode,
     needsSetup,
+    ephemeralStorage,
+    unavailableReason,
     adminToken,
     adminUsername,
     isAdminUser,
@@ -650,17 +652,32 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
             {authMode === 'unavailable' && (
               <div
                 role="status"
-                className="p-3.5 rounded-[2px] border border-[#C6A65B]/45 bg-[#FAF8F2] text-xs text-[#4A4D46] leading-relaxed"
+                className="p-3.5 rounded-[2px] border border-[#C6A65B]/45 bg-[#FAF8F2] text-xs text-[#4A4D46] leading-relaxed space-y-1.5"
               >
-                Live server authentication is available when running with the full-stack Node backend (`npm run dev` or `npm start`).
+                <p>
+                  Live server authentication is available when running with the full-stack Node backend (`npm run dev` or `npm start`) or deployed with Vercel Node 22.x API functions.
+                </p>
+                {unavailableReason && (
+                  <p className="font-mono text-[11px] text-[#7D6326]">{unavailableReason}</p>
+                )}
               </div>
             )}
 
             {needsSetup && (
-              <div className="p-3.5 rounded-[2px] border border-[#343A24]/15 bg-[#F5F4EF] text-xs text-[#343A24] leading-relaxed">
-                No predefined admin credentials were detected in server environment secrets yet. Create the initial administrator username and password below to claim this workspace, or configure{' '}
-                <code className="font-mono">ADMIN_USERNAME</code> and{' '}
-                <code className="font-mono">ADMIN_PASSWORD</code> in Settings &rarr; Secrets.
+              <div className="p-3.5 rounded-[2px] border border-[#343A24]/15 bg-[#F5F4EF] text-xs text-[#343A24] leading-relaxed space-y-1.5">
+                <p>
+                  No predefined admin credentials were detected in server environment secrets yet. Create the initial administrator username and password below to claim this workspace, or configure{' '}
+                  <code className="font-mono">ADMIN_USERNAME</code> and{' '}
+                  <code className="font-mono">ADMIN_PASSWORD</code> in environment variables.
+                </p>
+                {ephemeralStorage && (
+                  <p className="text-[#7D6326]">
+                    Running on Vercel serverless storage: set{' '}
+                    <code className="font-mono">ADMIN_USERNAME</code>,{' '}
+                    <code className="font-mono">ADMIN_PASSWORD</code>, and{' '}
+                    <code className="font-mono">SESSION_SECRET</code> in Vercel Project Settings &rarr; Environment Variables so your login persists across deployments and instances.
+                  </p>
+                )}
               </div>
             )}
 

@@ -15,11 +15,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { app } = await getServerApp();
 
     const maybeParsedReq = req as IncomingMessage & { body?: unknown; _body?: boolean };
-    if (
-      maybeParsedReq.body !== undefined &&
-      typeof maybeParsedReq.body === 'object' &&
-      !Buffer.isBuffer(maybeParsedReq.body)
-    ) {
+    try {
+      const rawBody = maybeParsedReq.body;
+      if (rawBody !== undefined) {
+        if (typeof rawBody === 'string') {
+          const trimmed = rawBody.trim();
+          maybeParsedReq.body = trimmed ? JSON.parse(trimmed) : {};
+          maybeParsedReq._body = true;
+        } else if (Buffer.isBuffer(rawBody)) {
+          const trimmed = rawBody.toString('utf8').trim();
+          maybeParsedReq.body = trimmed ? JSON.parse(trimmed) : {};
+          maybeParsedReq._body = true;
+        } else if (typeof rawBody === 'object') {
+          maybeParsedReq._body = true;
+        }
+      }
+    } catch {
+      maybeParsedReq.body = {};
       maybeParsedReq._body = true;
     }
 

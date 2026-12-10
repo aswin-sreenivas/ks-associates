@@ -70,6 +70,8 @@ export interface AdminStatusResponse {
   needsSetup: boolean;
   authenticated: boolean;
   username: string | null;
+  ephemeralStorage?: boolean;
+  unavailableReason?: string;
 }
 
 export interface AdminLoginResponse {
@@ -226,15 +228,18 @@ export async function fetchAdminStatus(token?: string | null): Promise<AdminStat
         needsSetup: false,
         authenticated: false,
         username: null,
+        unavailableReason: `Authentication API returned HTTP ${res.status} (${contentType || 'non-JSON response'}).`,
       };
     }
     return (await res.json()) as AdminStatusResponse;
-  } catch {
+  } catch (err) {
     return {
       authMode: 'unavailable',
       needsSetup: false,
       authenticated: false,
       username: null,
+      unavailableReason:
+        err instanceof Error ? err.message : 'Unable to reach authentication API.',
     };
   }
 }

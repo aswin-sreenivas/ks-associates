@@ -4,7 +4,7 @@
  * K S Associates – Server-Verified Admin Auth & Public/Admin CMS Data Context
  */
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PROJECTS,
   CERTIFICATES_AND_AWARDS,
@@ -15,6 +15,7 @@ import {
 import { GalleryItem, buildBuiltInGalleryItems } from '../utils/galleryData';
 import {
   AdminAuthMode,
+  CmsApiError,
   CmsAwardDoc,
   CmsGalleryDoc,
   CmsProjectDoc,
@@ -42,6 +43,8 @@ interface CmsDataContextValue {
   authReady: boolean;
   authMode: AdminAuthMode;
   needsSetup: boolean;
+  ephemeralStorage: boolean;
+  unavailableReason: string | null;
   adminToken: string | null;
   adminUsername: string | null;
   isAdminUser: boolean;
@@ -70,6 +73,8 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   authReady: false,
   authMode: 'claimed',
   needsSetup: false,
+  ephemeralStorage: false,
+  unavailableReason: null,
   adminToken: null,
   adminUsername: null,
   isAdminUser: false,
@@ -182,9 +187,13 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // In-memory session token ONLY (never persisted to localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const adminTokenRef = useRef<string | null>(null);
+  adminTokenRef.current = adminToken;
   const [adminUsername, setAdminUsername] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<AdminAuthMode>('claimed');
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [ephemeralStorage, setEphemeralStorage] = useState(false);
+  const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -223,17 +232,22 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const refreshAdminStatus = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    const status = await fetchAdminStatus(adminToken);
+    const status = await fetchAdminStatus(adminTokenRef.current);
     setAuthMode(status.authMode);
     setNeedsSetup(status.needsSetup);
-    if (status.authenticated && status.username) {
-      setAdminUsername(status.username);
-    } else {
-      setAdminToken(null);
-      setAdminUsername(null);
+    setEphemeralStorage(Boolean(status.ephemeralStorage));
+    setUnavailableReason(status.unavailableReason || null);
+    if (status.authMode !== 'unavailable') {
+      if (status.authenticated && status.username) {
+        setAdminUsername(status.username);
+      } else {
+        adminTokenRef.current = null;
+        setAdminToken(null);
+        setAdminUsername(null);
+      }
     }
     setAuthReady(true);
-  }, [adminToken]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -262,10 +276,12 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     if (window.location.pathname.startsWith('/admin')) {
-      void fetchAdminStatus(null).then((status) => {
+      void fetchAdminStatus(adminTokenRef.current).then((status) => {
         if (cancelled) return;
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
+        setEphemeralStorage(Boolean(status.ephemeralStorage));
+        setUnavailableReason(status.unavailableReason || null);
         if (status.authenticated && status.username) {
           setAdminUsername(status.username);
         }
@@ -292,14 +308,17 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!window.location.pathname.startsWith('/admin') && !adminToken) {
         return;
       }
-      void fetchAdminStatus(adminToken).then((status) => {
+      void fetchAdminStatus(adminTokenRef.current).then((status) => {
         if (cancelled) return;
         if (status.authMode === 'unavailable') return;
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
+        setEphemeralStorage(Boolean(status.ephemeralStorage));
+        setUnavailableReason(null);
         if (status.authenticated && status.username) {
           setAdminUsername(status.username);
         } else {
+          adminTokenRef.current = null;
           setAdminToken(null);
           setAdminUsername(null);
         }
@@ -317,16 +336,20 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAuthError(null);
     try {
       const res = await loginAdminWithCredentials(username, password);
+      adminTokenRef.current = res.token;
       setAdminToken(res.token);
       setAdminUsername(res.username);
       setAuthMode(res.authMode);
       setNeedsSetup(false);
+      setUnavailableReason(null);
       return true;
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Sign-in could not be completed. Please try again.';
       setAuthError(message);
-      void refreshAdminStatus();
+      if (error instanceof CmsApiError && error.status === 409) {
+        void refreshAdminStatus();
+      }
       return false;
     }
   }, [refreshAdminStatus]);
@@ -336,10 +359,12 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setAuthError(null);
       try {
         const res = await setupInitialAdmin(username, password);
+        adminTokenRef.current = res.token;
         setAdminToken(res.token);
         setAdminUsername(res.username);
         setAuthMode(res.authMode);
         setNeedsSetup(false);
+        setUnavailableReason(null);
         return true;
       } catch (error) {
         const message =
@@ -347,7 +372,9 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ? error.message
             : 'Unable to save initial administrator credentials.';
         setAuthError(message);
-        void refreshAdminStatus();
+        if (error instanceof CmsApiError && error.status === 409) {
+          void refreshAdminStatus();
+        }
         return false;
       }
     },
@@ -356,11 +383,12 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signOutAdmin = useCallback(async () => {
     setAuthError(null);
-    const currentToken = adminToken;
+    const currentToken = adminTokenRef.current;
+    adminTokenRef.current = null;
     setAdminToken(null);
     setAdminUsername(null);
     await logoutAdminSession(currentToken);
-  }, [adminToken]);
+  }, []);
 
   const cmsProjectIds = useMemo(() => new Set(cmsProjects.map((p) => p.id)), [cmsProjects]);
   const cmsAwardIds = useMemo(() => new Set(cmsAwards.map((a) => a.id)), [cmsAwards]);
@@ -466,6 +494,8 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authReady,
       authMode,
       needsSetup,
+      ephemeralStorage,
+      unavailableReason,
       adminToken,
       adminUsername,
       isAdminUser,
@@ -493,6 +523,8 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authReady,
       authMode,
       needsSetup,
+      ephemeralStorage,
+      unavailableReason,
       adminToken,
       adminUsername,
       isAdminUser,

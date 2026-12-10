@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import express from 'express';
@@ -185,10 +185,436 @@ function isValidOptionalPdfUrl(value: string): boolean {
   }
 }
 
-function initDatabase(dbFilePath: string): DatabaseSync {
+interface JsonStoreState {
+  admin_credentials: Array<{
+    id: number;
+    username: string;
+    password_hash: string;
+    salt: string;
+    updated_at: number;
+  }>;
+  cms_projects: Array<Record<string, unknown>>;
+  cms_awards: Array<Record<string, unknown>>;
+  cms_gallery: Array<Record<string, unknown>>;
+  cms_deleted: Array<{ collection: string; id: string; deletedBy: string; deletedAt: number }>;
+  app_settings: Array<{ key: string; value: string }>;
+}
+
+function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
+  const jsonFilePath = dbFilePath.endsWith('.db')
+    ? `${dbFilePath.slice(0, -3)}.json`
+    : `${dbFilePath}.json`;
+
+  const emptyState = (): JsonStoreState => ({
+    admin_credentials: [],
+    cms_projects: [],
+    cms_awards: [],
+    cms_gallery: [],
+    cms_deleted: [],
+    app_settings: [],
+  });
+
+  const readState = (): JsonStoreState => {
+    try {
+      if (fs.existsSync(jsonFilePath)) {
+        const parsed = JSON.parse(fs.readFileSync(jsonFilePath, 'utf8')) as Partial<JsonStoreState>;
+        return {
+          admin_credentials: Array.isArray(parsed.admin_credentials) ? parsed.admin_credentials : [],
+          cms_projects: Array.isArray(parsed.cms_projects) ? parsed.cms_projects : [],
+          cms_awards: Array.isArray(parsed.cms_awards) ? parsed.cms_awards : [],
+          cms_gallery: Array.isArray(parsed.cms_gallery) ? parsed.cms_gallery : [],
+          cms_deleted: Array.isArray(parsed.cms_deleted) ? parsed.cms_deleted : [],
+          app_settings: Array.isArray(parsed.app_settings) ? parsed.app_settings : [],
+        };
+      }
+    } catch {
+      // Ignore corrupt fallback file and start fresh
+    }
+    return emptyState();
+  };
+
+  let state = readState();
+  const persistState = () => {
+    try {
+      fs.mkdirSync(path.dirname(jsonFilePath), { recursive: true });
+      fs.writeFileSync(jsonFilePath, JSON.stringify(state), 'utf8');
+    } catch {
+      // Keep in-memory state if filesystem write fails
+    }
+  };
+
+  const shim = {
+    exec: (_sql: string) => {
+      // Schema DDL / transaction markers are no-ops in JSON fallback mode
+    },
+    close: () => {
+      persistState();
+    },
+    prepare: (sql: string) => {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      return {
+        get: (...params: unknown[]) => {
+          if (normalized.includes("FROM app_settings WHERE key = 'session_secret'")) {
+            return state.app_settings.find((r) => r.key === 'session_secret');
+          }
+          if (normalized.includes('FROM admin_credentials WHERE id = 1')) {
+            return state.admin_credentials.find((r) => r.id === 1);
+          }
+          if (normalized.includes('FROM cms_projects WHERE id = ?')) {
+            return state.cms_projects.find((r) => r.id === params[0]);
+          }
+          if (normalized.includes('FROM cms_awards WHERE id = ?')) {
+            return state.cms_awards.find((r) => r.id === params[0]);
+          }
+          if (normalized.includes('FROM cms_gallery WHERE id = ?')) {
+            return state.cms_gallery.find((r) => r.id === params[0]);
+          }
+          return undefined;
+        },
+        all: () => {
+          if (normalized.includes('FROM cms_projects ORDER BY updatedAt DESC')) {
+            return [...state.cms_projects]
+              .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+              .slice(0, 100);
+          }
+          if (normalized.includes('FROM cms_awards ORDER BY updatedAt DESC')) {
+            return [...state.cms_awards]
+              .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+              .slice(0, 100);
+          }
+          if (normalized.includes('FROM cms_gallery ORDER BY updatedAt DESC')) {
+            return [...state.cms_gallery]
+              .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+              .slice(0, 100);
+          }
+          if (normalized.includes('FROM cms_deleted')) {
+            return [...state.cms_deleted];
+          }
+          return [];
+        },
+        run: (...params: unknown[]) => {
+          if (normalized.startsWith("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('session_secret'")) {
+            if (!state.app_settings.some((r) => r.key === 'session_secret')) {
+              state.app_settings.push({ key: 'session_secret', value: String(params[0] || '') });
+              persistState();
+            }
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('INSERT INTO admin_credentials')) {
+            state.admin_credentials = [
+              {
+                id: 1,
+                username: String(params[0] || ''),
+                password_hash: String(params[1] || ''),
+                salt: String(params[2] || ''),
+                updated_at: Number(params[3] || Date.now()),
+              },
+            ];
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('UPDATE cms_projects SET status = ?')) {
+            const [status, updatedBy, updatedAt, id] = params;
+            const row = state.cms_projects.find((r) => r.id === id);
+            if (row) {
+              row.status = status;
+              row.updatedBy = updatedBy;
+              row.updatedAt = updatedAt;
+              persistState();
+            }
+            return { changes: row ? 1 : 0 };
+          }
+          if (normalized.startsWith('UPDATE cms_projects SET')) {
+            const [
+              title,
+              projectType,
+              category,
+              status,
+              location,
+              clientName,
+              clientSector,
+              totalArea,
+              image,
+              description,
+              verified,
+              updatedBy,
+              updatedAt,
+              id,
+            ] = params;
+            const row = state.cms_projects.find((r) => r.id === id);
+            if (row) {
+              Object.assign(row, {
+                title,
+                projectType,
+                category,
+                status,
+                location,
+                clientName,
+                clientSector,
+                totalArea,
+                image,
+                description,
+                verified,
+                updatedBy,
+                updatedAt,
+              });
+              persistState();
+            }
+            return { changes: row ? 1 : 0 };
+          }
+          if (normalized.startsWith('INSERT INTO cms_projects')) {
+            const [
+              id,
+              title,
+              projectType,
+              category,
+              status,
+              location,
+              clientName,
+              clientSector,
+              totalArea,
+              image,
+              description,
+              verified,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            ] = params;
+            state.cms_projects = state.cms_projects.filter((r) => r.id !== id);
+            state.cms_projects.push({
+              id,
+              title,
+              projectType,
+              category,
+              status,
+              location,
+              clientName,
+              clientSector,
+              totalArea,
+              image,
+              description,
+              verified,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            });
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('DELETE FROM cms_projects WHERE id = ?')) {
+            state.cms_projects = state.cms_projects.filter((r) => r.id !== params[0]);
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('UPDATE cms_awards SET')) {
+            const [
+              category,
+              referenceCode,
+              title,
+              issuer,
+              issuerNote,
+              recipient,
+              date,
+              location,
+              domain,
+              image,
+              pdfUrl,
+              summary,
+              quote,
+              showInScroll,
+              updatedBy,
+              updatedAt,
+              id,
+            ] = params;
+            const row = state.cms_awards.find((r) => r.id === id);
+            if (row) {
+              Object.assign(row, {
+                category,
+                referenceCode,
+                title,
+                issuer,
+                issuerNote,
+                recipient,
+                date,
+                location,
+                domain,
+                image,
+                pdfUrl,
+                summary,
+                quote,
+                showInScroll,
+                updatedBy,
+                updatedAt,
+              });
+              persistState();
+            }
+            return { changes: row ? 1 : 0 };
+          }
+          if (normalized.startsWith('INSERT INTO cms_awards')) {
+            const [
+              id,
+              category,
+              referenceCode,
+              title,
+              issuer,
+              issuerNote,
+              recipient,
+              date,
+              location,
+              domain,
+              image,
+              pdfUrl,
+              summary,
+              quote,
+              showInScroll,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            ] = params;
+            state.cms_awards = state.cms_awards.filter((r) => r.id !== id);
+            state.cms_awards.push({
+              id,
+              category,
+              referenceCode,
+              title,
+              issuer,
+              issuerNote,
+              recipient,
+              date,
+              location,
+              domain,
+              image,
+              pdfUrl,
+              summary,
+              quote,
+              showInScroll,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            });
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('DELETE FROM cms_awards WHERE id = ?')) {
+            state.cms_awards = state.cms_awards.filter((r) => r.id !== params[0]);
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('UPDATE cms_gallery SET')) {
+            const [
+              title,
+              category,
+              categoryLabel,
+              location,
+              caption,
+              image,
+              linkedProjectId,
+              updatedBy,
+              updatedAt,
+              id,
+            ] = params;
+            const row = state.cms_gallery.find((r) => r.id === id);
+            if (row) {
+              Object.assign(row, {
+                title,
+                category,
+                categoryLabel,
+                location,
+                caption,
+                image,
+                linkedProjectId,
+                updatedBy,
+                updatedAt,
+              });
+              persistState();
+            }
+            return { changes: row ? 1 : 0 };
+          }
+          if (normalized.startsWith('INSERT INTO cms_gallery')) {
+            const [
+              id,
+              title,
+              category,
+              categoryLabel,
+              location,
+              caption,
+              image,
+              linkedProjectId,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            ] = params;
+            state.cms_gallery = state.cms_gallery.filter((r) => r.id !== id);
+            state.cms_gallery.push({
+              id,
+              title,
+              category,
+              categoryLabel,
+              location,
+              caption,
+              image,
+              linkedProjectId,
+              createdBy,
+              updatedBy,
+              createdAt,
+              updatedAt,
+            });
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('DELETE FROM cms_gallery WHERE id = ?')) {
+            state.cms_gallery = state.cms_gallery.filter((r) => r.id !== params[0]);
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('DELETE FROM cms_deleted WHERE collection = ? AND id = ?')) {
+            state.cms_deleted = state.cms_deleted.filter(
+              (r) => !(r.collection === params[0] && r.id === params[1])
+            );
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('DELETE FROM cms_deleted WHERE collection = ?')) {
+            state.cms_deleted = state.cms_deleted.filter((r) => r.collection !== params[0]);
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized.startsWith('INSERT OR REPLACE INTO cms_deleted')) {
+            const [collection, id, deletedBy, deletedAt] = params;
+            state.cms_deleted = state.cms_deleted.filter(
+              (r) => !(r.collection === collection && r.id === id)
+            );
+            state.cms_deleted.push({
+              collection: String(collection),
+              id: String(id),
+              deletedBy: String(deletedBy),
+              deletedAt: Number(deletedAt || Date.now()),
+            });
+            persistState();
+            return { changes: 1 };
+          }
+          return { changes: 0 };
+        },
+      };
+    },
+  };
+
+  return shim as unknown as DatabaseSync;
+}
+
+async function initDatabase(dbFilePath: string): Promise<DatabaseSync> {
   try {
+    const sqliteSpec = 'node:sqlite';
+    const { DatabaseSync: SqliteDatabaseSync } = (await import(
+      /* @vite-ignore */ sqliteSpec
+    )) as typeof import('node:sqlite');
     fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
-    const db = new DatabaseSync(dbFilePath);
+    const db = new SqliteDatabaseSync(dbFilePath);
     db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
@@ -273,10 +699,13 @@ function initDatabase(dbFilePath: string): DatabaseSync {
     return db;
   } catch (err) {
     const tmpFallback = path.join(os.tmpdir(), 'ks-associates', 'cms.db');
-    if (dbFilePath !== tmpFallback) {
+    if (
+      dbFilePath !== tmpFallback &&
+      !(err instanceof Error && err.message.includes('node:sqlite'))
+    ) {
       return initDatabase(tmpFallback);
     }
-    throw err;
+    return createJsonFallbackDatabase(tmpFallback);
   }
 }
 
@@ -320,7 +749,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     ? path.join(os.tmpdir(), 'ks-associates', 'cms.db')
     : path.resolve(process.cwd(), 'data', 'cms.db');
   const dbFilePath = options.dbPath || process.env.CMS_DB_PATH || defaultDbPath;
-  const db = initDatabase(dbFilePath);
+  const db = await initDatabase(dbFilePath);
   const tokenSigningKey = resolveTokenSigningKey(db);
 
   const app = express();
@@ -567,6 +996,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       needsSetup: source.mode === 'setup',
       authenticated: Boolean(session),
       username: session ? session.sub : null,
+      ephemeralStorage: Boolean(isVercel && !process.env.CMS_DB_PATH),
     });
   });
 
