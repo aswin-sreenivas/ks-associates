@@ -1,0 +1,1158 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * K S Associates – Express Backend, Password Auth & SQLite CMS Server
+ */
+
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { pathToFileURL } from 'node:url';
+import zlib from 'node:zlib';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
+
+const PORT = Number(process.env.PORT || 3000);
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const RATE_MAX_ATTEMPTS = 15;
+const TOKEN_SIGNING_KEY = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+const VALID_PROJECT_TYPES = new Set([
+  'Commercial Building',
+  'Apartment Building',
+  'Residential Building',
+  'Villa Project',
+  'Structural Works',
+  'Road Survey & Works',
+]);
+const VALID_PROJECT_CATEGORIES = new Set(['construction', 'survey']);
+const VALID_PROJECT_STATUSES = new Set(['Ongoing', 'Upcoming', 'Completed', 'Proposed']);
+const VALID_AWARD_CATEGORIES = new Set(['award', 'certificate', 'testimonial']);
+const VALID_GALLERY_CATEGORIES = new Set(['elevations', 'plans', 'fieldwork']);
+const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+const USERNAME_PATTERN = /^[a-zA-Z0-9._@-]{3,64}$/;
+const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(?:webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i;
+
+interface CredentialRow {
+  username: string;
+  password_hash: string;
+  salt: string;
+}
+
+interface TokenPayload {
+  sub: string;
+  mode: 'env' | 'claimed';
+  fp: string;
+  iat: number;
+  exp: number;
+  jti: string;
+}
+
+interface AuthenticatedRequest extends Request {
+  adminUser?: {
+    username: string;
+    mode: 'env' | 'claimed';
+  };
+  adminTokenId?: string;
+  adminTokenExp?: number;
+}
+
+function sha256Hex(value: string): string {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function safeCompareStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function hashScryptPassword(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+
+function verifyScryptPassword(password: string, salt: string, expectedHex: string): boolean {
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  if (expectedBuf.length !== 64) return false;
+  const actualBuf = crypto.scryptSync(password, salt, 64);
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function signToken(payload: TokenPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', TOKEN_SIGNING_KEY)
+    .update(encoded, 'utf8')
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySignedToken(token: string): TokenPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', TOKEN_SIGNING_KEY)
+    .update(encoded, 'utf8')
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as TokenPayload;
+    if (
+      !parsed ||
+      typeof parsed.sub !== 'string' ||
+      (parsed.mode !== 'env' && parsed.mode !== 'claimed') ||
+      typeof parsed.fp !== 'string' ||
+      typeof parsed.exp !== 'number' ||
+      typeof parsed.jti !== 'string'
+    ) {
+      return null;
+    }
+    if (Date.now() > parsed.exp) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function clipText(value: unknown, max: number): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
+}
+
+function sanitizeSlugId(raw: unknown, prefix: string): string {
+  const source = typeof raw === 'string' ? raw : '';
+  const cleaned = source
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  if (cleaned.length >= 2 && ID_PATTERN.test(cleaned)) {
+    return cleaned;
+  }
+  return `${prefix}-${Date.now().toString(36)}`;
+}
+
+function isValidImageSource(value: string): boolean {
+  if (!value || value.length > 250000) return false;
+  if (SAFE_DATA_IMAGE_PATTERN.test(value)) return true;
+  if (value.startsWith('/assets/') && !value.includes('..') && !/\s/.test(value)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isValidOptionalPdfUrl(value: string): boolean {
+  if (!value) return true;
+  if (value.length > 2048) return false;
+  if (value.startsWith('/assets/') && !value.includes('..') && !/\s/.test(value)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function initDatabase(dbFilePath: string): DatabaseSync {
+  fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
+  const db = new DatabaseSync(dbFilePath);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS admin_credentials (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      username TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS cms_projects (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      projectType TEXT NOT NULL,
+      category TEXT NOT NULL,
+      status TEXT NOT NULL,
+      location TEXT NOT NULL,
+      clientName TEXT NOT NULL,
+      clientSector TEXT NOT NULL,
+      totalArea TEXT NOT NULL,
+      image TEXT NOT NULL,
+      description TEXT NOT NULL,
+      verified INTEGER NOT NULL DEFAULT 1,
+      createdBy TEXT NOT NULL,
+      updatedBy TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      updatedAt INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS cms_awards (
+      id TEXT PRIMARY KEY,
+      category TEXT NOT NULL,
+      referenceCode TEXT NOT NULL,
+      title TEXT NOT NULL,
+      issuer TEXT NOT NULL,
+      issuerNote TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      date TEXT NOT NULL,
+      location TEXT NOT NULL,
+      domain TEXT NOT NULL,
+      image TEXT NOT NULL,
+      pdfUrl TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      quote TEXT NOT NULL,
+      showInScroll INTEGER NOT NULL DEFAULT 1,
+      createdBy TEXT NOT NULL,
+      updatedBy TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      updatedAt INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS cms_gallery (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      categoryLabel TEXT NOT NULL,
+      location TEXT NOT NULL,
+      caption TEXT NOT NULL,
+      image TEXT NOT NULL,
+      linkedProjectId TEXT NOT NULL,
+      createdBy TEXT NOT NULL,
+      updatedBy TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      updatedAt INTEGER NOT NULL
+    );
+  `);
+  return db;
+}
+
+export interface CreateServerOptions {
+  dbPath?: string;
+  forceStatic?: boolean;
+}
+
+export async function createServerApp(options: CreateServerOptions = {}) {
+  const dbFilePath =
+    options.dbPath ||
+    process.env.CMS_DB_PATH ||
+    path.resolve(process.cwd(), 'data', 'cms.db');
+  const db = initDatabase(dbFilePath);
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', true);
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    const supportsGzip = /\bgzip\b/i.test(acceptEncoding);
+    if (!supportsGzip || req.method === 'HEAD') {
+      next();
+      return;
+    }
+
+    const compressiblePattern =
+      /^(text\/|application\/(javascript|json|xml|xhtml\+xml)|image\/svg\+xml)/i;
+
+    const origWriteHead = res.writeHead.bind(res);
+    const origWrite = res.write.bind(res);
+    const origEnd = res.end.bind(res);
+    let gzipStream: zlib.Gzip | null = null;
+    let headersChecked = false;
+
+    const initCompression = () => {
+      if (headersChecked) return;
+      headersChecked = true;
+      if (res.statusCode === 204 || res.statusCode === 304 || res.statusCode < 200) return;
+      if (res.getHeader('content-encoding')) return;
+      const contentType = String(res.getHeader('content-type') || '');
+      if (!compressiblePattern.test(contentType)) return;
+
+      res.removeHeader('content-length');
+      res.setHeader('Content-Encoding', 'gzip');
+      const vary = String(res.getHeader('vary') || '');
+      if (!vary.toLowerCase().includes('accept-encoding')) {
+        res.setHeader('Vary', vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding');
+      }
+      gzipStream = zlib.createGzip({ level: zlib.constants.Z_BEST_SPEED });
+      gzipStream.on('data', (chunk) => {
+        origWrite(chunk);
+      });
+      gzipStream.on('drain', () => {
+        res.emit('drain');
+      });
+      gzipStream.on('end', () => {
+        origEnd();
+      });
+    };
+
+    res.writeHead = ((statusCode: number, ...args: unknown[]) => {
+      initCompression();
+      return (origWriteHead as (...a: unknown[]) => Response)(statusCode, ...args);
+    }) as typeof res.writeHead;
+
+    res.write = ((chunk: unknown, ...args: unknown[]) => {
+      initCompression();
+      if (gzipStream) {
+        return (gzipStream.write as (...a: unknown[]) => boolean)(chunk, ...args);
+      }
+      return (origWrite as (...a: unknown[]) => boolean)(chunk, ...args);
+    }) as typeof res.write;
+
+    res.end = ((chunk?: unknown, ...args: unknown[]) => {
+      initCompression();
+      if (gzipStream) {
+        if (chunk !== undefined && chunk !== null && typeof chunk !== 'function') {
+          const encoding = typeof args[0] === 'string' ? args[0] : undefined;
+          (gzipStream.end as (c?: unknown, e?: string) => void)(chunk, encoding);
+        } else {
+          gzipStream.end();
+        }
+        return res;
+      }
+      return (origEnd as (...a: unknown[]) => Response)(chunk, ...args);
+    }) as typeof res.end;
+
+    next();
+  });
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(express.json({ limit: '512kb' }));
+
+  const revokedTokens = new Map<string, number>();
+  const failedAttempts = new Map<string, { count: number; resetAt: number }>();
+
+  const pruneCaches = () => {
+    const now = Date.now();
+    for (const [jti, exp] of revokedTokens.entries()) {
+      if (now > exp) revokedTokens.delete(jti);
+    }
+    for (const [ip, rec] of failedAttempts.entries()) {
+      if (now > rec.resetAt) failedAttempts.delete(ip);
+    }
+  };
+
+  const getRateClientKey = (req: Request): string => {
+    return req.ip || req.socket.remoteAddress || 'unknown';
+  };
+
+  const checkRateLimit = (req: Request, res: Response): boolean => {
+    pruneCaches();
+    const key = getRateClientKey(req);
+    const entry = failedAttempts.get(key);
+    if (entry && entry.count >= RATE_MAX_ATTEMPTS && Date.now() < entry.resetAt) {
+      res.status(429).json({
+        error: 'Too many authentication attempts. Please wait a few minutes and try again.',
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const recordFailedAttempt = (req: Request) => {
+    const key = getRateClientKey(req);
+    const now = Date.now();
+    const existing = failedAttempts.get(key);
+    if (!existing || now > existing.resetAt) {
+      failedAttempts.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    } else {
+      existing.count += 1;
+    }
+  };
+
+  const clearFailedAttempts = (req: Request) => {
+    failedAttempts.delete(getRateClientKey(req));
+  };
+
+  const getCredentialSource = ():
+    | { mode: 'env'; username: string; password: string; fp: string }
+    | { mode: 'claimed'; username: string; passwordHash: string; salt: string; fp: string }
+    | { mode: 'setup'; fp: string } => {
+    const envUsername = (process.env.ADMIN_USERNAME || '').trim();
+    const envPassword = process.env.ADMIN_PASSWORD || '';
+    if (envUsername && envPassword) {
+      return {
+        mode: 'env',
+        username: envUsername,
+        password: envPassword,
+        fp: sha256Hex(`env:${envUsername.toLowerCase()}:${envPassword}`).slice(0, 24),
+      };
+    }
+
+    const row = db
+      .prepare('SELECT username, password_hash, salt FROM admin_credentials WHERE id = 1')
+      .get() as CredentialRow | undefined;
+
+    if (row) {
+      return {
+        mode: 'claimed',
+        username: row.username,
+        passwordHash: row.password_hash,
+        salt: row.salt,
+        fp: sha256Hex(`claimed:${row.username.toLowerCase()}:${row.password_hash}`).slice(0, 24),
+      };
+    }
+
+    return { mode: 'setup', fp: '' };
+  };
+
+  const parseBearerSession = (req: Request) => {
+    const authHeader = req.header('authorization') || '';
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match) return null;
+    const token = match[1];
+    const payload = verifySignedToken(token);
+    if (!payload) return null;
+    if (revokedTokens.has(payload.jti)) return null;
+
+    const source = getCredentialSource();
+    if (source.mode === 'setup') return null;
+    if (payload.mode !== source.mode || !safeCompareStrings(payload.fp, source.fp)) {
+      return null;
+    }
+    return payload;
+  };
+
+  const requireAdminAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    const session = parseBearerSession(req);
+    if (!session) {
+      res.status(401).json({ error: 'Administrator sign-in is required.' });
+      return;
+    }
+    req.adminUser = {
+      username: session.sub,
+      mode: session.mode,
+    };
+    req.adminTokenId = session.jti;
+    req.adminTokenExp = session.exp;
+    next();
+  };
+
+  // ==================== ADMIN AUTH ENDPOINTS ====================
+
+  app.get('/api/admin/status', (req, res) => {
+    const source = getCredentialSource();
+    const session = parseBearerSession(req);
+    res.json({
+      authMode: source.mode,
+      needsSetup: source.mode === 'setup',
+      authenticated: Boolean(session),
+      username: session ? session.sub : null,
+    });
+  });
+
+  app.post('/api/admin/setup', (req, res) => {
+    if (!checkRateLimit(req, res)) return;
+
+    const source = getCredentialSource();
+    if (source.mode === 'env') {
+      res.status(409).json({
+        error:
+          'Administrator credentials are already configured via server secrets. Please sign in with your username and password.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawUsername = typeof body.username === 'string' ? body.username.trim() : '';
+    const rawPassword = typeof body.password === 'string' ? body.password : '';
+
+    if (!USERNAME_PATTERN.test(rawUsername)) {
+      recordFailedAttempt(req);
+      res.status(400).json({
+        error:
+          'Username must be 3 to 64 characters and use letters, numbers, dots, underscores, hyphens, or @.',
+      });
+      return;
+    }
+
+    if (rawPassword.length < 8 || rawPassword.length > 128) {
+      recordFailedAttempt(req);
+      res.status(400).json({
+        error: 'Password must be between 8 and 128 characters.',
+      });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = hashScryptPassword(rawPassword, salt);
+    const now = Date.now();
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db
+        .prepare('SELECT id FROM admin_credentials WHERE id = 1')
+        .get() as { id: number } | undefined;
+      if (existing) {
+        db.exec('ROLLBACK');
+        res.status(409).json({
+          error: 'Administrator login has already been configured. Please sign in.',
+        });
+        return;
+      }
+
+      db.prepare(
+        'INSERT INTO admin_credentials (id, username, password_hash, salt, updated_at) VALUES (1, ?, ?, ?, ?)'
+      ).run(rawUsername, passwordHash, salt, now);
+      db.exec('COMMIT');
+    } catch {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback failure
+      }
+      res.status(500).json({ error: 'Unable to save administrator credentials.' });
+      return;
+    }
+
+    clearFailedAttempts(req);
+    const fp = sha256Hex(`claimed:${rawUsername.toLowerCase()}:${passwordHash}`).slice(0, 24);
+    const token = signToken({
+      sub: rawUsername,
+      mode: 'claimed',
+      fp,
+      iat: now,
+      exp: now + SESSION_TTL_MS,
+      jti: crypto.randomUUID(),
+    });
+
+    res.status(201).json({
+      token,
+      username: rawUsername,
+      authMode: 'claimed',
+    });
+  });
+
+  app.post('/api/admin/login', (req, res) => {
+    if (!checkRateLimit(req, res)) return;
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const usernameInput = typeof body.username === 'string' ? body.username.trim() : '';
+    const passwordInput = typeof body.password === 'string' ? body.password : '';
+
+    if (!usernameInput || !passwordInput || usernameInput.length > 128 || passwordInput.length > 128) {
+      recordFailedAttempt(req);
+      res.status(400).json({ error: 'Enter both username and password.' });
+      return;
+    }
+
+    const source = getCredentialSource();
+    if (source.mode === 'setup') {
+      res.status(409).json({
+        error: 'Administrator credentials have not been set up yet.',
+      });
+      return;
+    }
+
+    let valid = false;
+    if (source.mode === 'env') {
+      const userMatches = safeCompareStrings(
+        usernameInput.toLowerCase(),
+        source.username.toLowerCase()
+      );
+      const passMatches = safeCompareStrings(passwordInput, source.password);
+      valid = userMatches && passMatches;
+    } else {
+      const userMatches = safeCompareStrings(
+        usernameInput.toLowerCase(),
+        source.username.toLowerCase()
+      );
+      const passMatches = verifyScryptPassword(passwordInput, source.salt, source.passwordHash);
+      valid = userMatches && passMatches;
+    }
+
+    if (!valid) {
+      recordFailedAttempt(req);
+      res.status(401).json({ error: 'Invalid administrator username or password.' });
+      return;
+    }
+
+    clearFailedAttempts(req);
+    const now = Date.now();
+    const token = signToken({
+      sub: source.username,
+      mode: source.mode,
+      fp: source.fp,
+      iat: now,
+      exp: now + SESSION_TTL_MS,
+      jti: crypto.randomUUID(),
+    });
+
+    res.json({
+      token,
+      username: source.username,
+      authMode: source.mode,
+    });
+  });
+
+  app.post('/api/admin/logout', (req: AuthenticatedRequest, res) => {
+    const session = parseBearerSession(req);
+    if (session) {
+      revokedTokens.set(session.jti, session.exp);
+    }
+    res.json({ ok: true });
+  });
+
+  // ==================== PUBLIC & ADMIN CMS ENDPOINTS ====================
+
+  app.get('/api/cms', (_req, res) => {
+    try {
+      const projects = db
+        .prepare('SELECT * FROM cms_projects ORDER BY updatedAt DESC LIMIT 100')
+        .all()
+        .map((row) => ({
+          ...row,
+          verified: Boolean((row as { verified?: number }).verified),
+        }));
+
+      const awards = db
+        .prepare('SELECT * FROM cms_awards ORDER BY updatedAt DESC LIMIT 100')
+        .all()
+        .map((row) => ({
+          ...row,
+          showInScroll: Boolean((row as { showInScroll?: number }).showInScroll),
+        }));
+
+      const gallery = db
+        .prepare('SELECT * FROM cms_gallery ORDER BY updatedAt DESC LIMIT 100')
+        .all();
+
+      res.json({ projects, awards, gallery });
+    } catch {
+      res.status(500).json({ error: 'Unable to load website CMS records.' });
+    }
+  });
+
+  app.post('/api/cms/projects', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const docId = body.id ? sanitizeSlugId(body.id, 'proj') : sanitizeSlugId(body.title, 'proj');
+    const title = clipText(body.title, 140);
+    const projectType = typeof body.projectType === 'string' ? body.projectType : '';
+    const category = typeof body.category === 'string' ? body.category : '';
+    const status = typeof body.status === 'string' ? body.status : '';
+    const location = clipText(body.location, 140);
+    const clientName = clipText(body.clientName, 140);
+    const clientSector = clipText(body.clientSector, 100);
+    const totalArea = clipText(body.totalArea ?? '', 80);
+    const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const description = clipText(body.description, 1500);
+    const verified = typeof body.verified === 'boolean' ? body.verified : true;
+
+    if (!ID_PATTERN.test(docId) || docId.length < 2 || docId.length > 80) {
+      res.status(400).json({ error: 'Invalid project identifier.' });
+      return;
+    }
+    if (title.length < 2) {
+      res.status(400).json({ error: 'Project title must be at least 2 characters.' });
+      return;
+    }
+    if (!VALID_PROJECT_TYPES.has(projectType)) {
+      res.status(400).json({ error: 'Invalid project type.' });
+      return;
+    }
+    if (!VALID_PROJECT_CATEGORIES.has(category)) {
+      res.status(400).json({ error: 'Invalid division category.' });
+      return;
+    }
+    if (!VALID_PROJECT_STATUSES.has(status)) {
+      res.status(400).json({ error: 'Invalid project status.' });
+      return;
+    }
+    if (location.length < 2 || clientName.length < 2 || clientSector.length < 2) {
+      res.status(400).json({ error: 'Location, client name, and client sector are required.' });
+      return;
+    }
+    if (description.length < 5) {
+      res.status(400).json({ error: 'Description must be at least 5 characters.' });
+      return;
+    }
+    if (!isValidImageSource(image)) {
+      res.status(400).json({
+        error: 'Provide a valid cover image URL or compressed photo under 250KB.',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const actor = req.adminUser?.username || 'admin';
+    const existing = db
+      .prepare('SELECT createdBy, createdAt FROM cms_projects WHERE id = ?')
+      .get(docId) as { createdBy: string; createdAt: number } | undefined;
+
+    if (existing) {
+      db.prepare(
+        `UPDATE cms_projects SET
+          title = ?, projectType = ?, category = ?, status = ?, location = ?,
+          clientName = ?, clientSector = ?, totalArea = ?, image = ?, description = ?,
+          verified = ?, updatedBy = ?, updatedAt = ?
+        WHERE id = ?`
+      ).run(
+        title,
+        projectType,
+        category,
+        status,
+        location,
+        clientName,
+        clientSector,
+        totalArea,
+        image,
+        description,
+        verified ? 1 : 0,
+        actor,
+        now,
+        docId
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO cms_projects (
+          id, title, projectType, category, status, location, clientName, clientSector,
+          totalArea, image, description, verified, createdBy, updatedBy, createdAt, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        docId,
+        title,
+        projectType,
+        category,
+        status,
+        location,
+        clientName,
+        clientSector,
+        totalArea,
+        image,
+        description,
+        verified ? 1 : 0,
+        actor,
+        actor,
+        now,
+        now
+      );
+    }
+
+    res.json({ ok: true, id: docId });
+  });
+
+  app.patch('/api/cms/projects/:id/status', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    if (!ID_PATTERN.test(projectId) || projectId.length < 2 || projectId.length > 80) {
+      res.status(400).json({ error: 'Invalid project identifier.' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const status = typeof body.status === 'string' ? body.status : '';
+    if (!VALID_PROJECT_STATUSES.has(status)) {
+      res.status(400).json({ error: 'Invalid project status.' });
+      return;
+    }
+
+    const now = Date.now();
+    const actor = req.adminUser?.username || 'admin';
+    const existing = db
+      .prepare('SELECT id FROM cms_projects WHERE id = ?')
+      .get(projectId) as { id: string } | undefined;
+
+    if (existing) {
+      db.prepare('UPDATE cms_projects SET status = ?, updatedBy = ?, updatedAt = ? WHERE id = ?').run(
+        status,
+        actor,
+        now,
+        projectId
+      );
+      res.json({ ok: true, id: projectId });
+      return;
+    }
+
+    const snapshot = body.project && typeof body.project === 'object' ? body.project : null;
+    if (!snapshot) {
+      res.status(404).json({ error: 'Project record not found.' });
+      return;
+    }
+
+    const title = clipText(snapshot.title, 140);
+    const projectType = typeof snapshot.projectType === 'string' ? snapshot.projectType : '';
+    const category = typeof snapshot.category === 'string' ? snapshot.category : '';
+    const location = clipText(snapshot.location, 140);
+    const clientName = clipText(snapshot.clientName, 140);
+    const clientSector = clipText(snapshot.clientSector, 100);
+    const totalArea = clipText(snapshot.totalArea ?? '', 80);
+    const image = typeof snapshot.image === 'string' ? snapshot.image.trim() : '';
+    const description = clipText(snapshot.description, 1500);
+    const verified = typeof snapshot.verified === 'boolean' ? snapshot.verified : true;
+
+    if (
+      title.length < 2 ||
+      !VALID_PROJECT_TYPES.has(projectType) ||
+      !VALID_PROJECT_CATEGORIES.has(category) ||
+      location.length < 2 ||
+      clientName.length < 2 ||
+      clientSector.length < 2 ||
+      description.length < 5 ||
+      !isValidImageSource(image)
+    ) {
+      res.status(400).json({ error: 'Invalid project snapshot payload.' });
+      return;
+    }
+
+    db.prepare(
+      `INSERT INTO cms_projects (
+        id, title, projectType, category, status, location, clientName, clientSector,
+        totalArea, image, description, verified, createdBy, updatedBy, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      projectId,
+      title,
+      projectType,
+      category,
+      status,
+      location,
+      clientName,
+      clientSector,
+      totalArea,
+      image,
+      description,
+      verified ? 1 : 0,
+      actor,
+      actor,
+      now,
+      now
+    );
+
+    res.json({ ok: true, id: projectId });
+  });
+
+  app.delete('/api/cms/projects/:id', requireAdminAuth, (req, res) => {
+    const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    if (!ID_PATTERN.test(projectId) || projectId.length < 2 || projectId.length > 80) {
+      res.status(400).json({ error: 'Invalid project identifier.' });
+      return;
+    }
+    db.prepare('DELETE FROM cms_projects WHERE id = ?').run(projectId);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/cms/awards', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const docId = body.id ? sanitizeSlugId(body.id, 'award') : sanitizeSlugId(body.title, 'award');
+    const category = typeof body.category === 'string' ? body.category : '';
+    const referenceCode = clipText(body.referenceCode, 60);
+    const title = clipText(body.title, 160);
+    const issuer = clipText(body.issuer, 140);
+    const issuerNote = clipText(body.issuerNote ?? '', 160);
+    const recipient = clipText(body.recipient || 'K S Associates', 120);
+    const date = clipText(body.date, 60);
+    const location = clipText(body.location, 120);
+    const domain = clipText(body.domain, 180);
+    const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const pdfUrl = clipText(body.pdfUrl ?? '', 2048);
+    const summary = clipText(body.summary, 1500);
+    const quote = clipText(body.quote ?? '', 1000);
+    const showInScroll = typeof body.showInScroll === 'boolean' ? body.showInScroll : true;
+
+    if (!ID_PATTERN.test(docId) || docId.length < 2 || docId.length > 80) {
+      res.status(400).json({ error: 'Invalid certificate / award identifier.' });
+      return;
+    }
+    if (!VALID_AWARD_CATEGORIES.has(category)) {
+      res.status(400).json({ error: 'Invalid record category.' });
+      return;
+    }
+    if (
+      referenceCode.length < 2 ||
+      title.length < 2 ||
+      issuer.length < 2 ||
+      date.length < 2 ||
+      location.length < 2 ||
+      domain.length < 2 ||
+      summary.length < 5
+    ) {
+      res.status(400).json({ error: 'Please complete all required certificate/award fields.' });
+      return;
+    }
+    if (!isValidImageSource(image)) {
+      res.status(400).json({
+        error: 'Provide a valid certificate image URL or compressed photo under 250KB.',
+      });
+      return;
+    }
+    if (!isValidOptionalPdfUrl(pdfUrl)) {
+      res.status(400).json({ error: 'Invalid PDF document URL.' });
+      return;
+    }
+
+    const now = Date.now();
+    const actor = req.adminUser?.username || 'admin';
+    const existing = db
+      .prepare('SELECT id FROM cms_awards WHERE id = ?')
+      .get(docId) as { id: string } | undefined;
+
+    if (existing) {
+      db.prepare(
+        `UPDATE cms_awards SET
+          category = ?, referenceCode = ?, title = ?, issuer = ?, issuerNote = ?,
+          recipient = ?, date = ?, location = ?, domain = ?, image = ?, pdfUrl = ?,
+          summary = ?, quote = ?, showInScroll = ?, updatedBy = ?, updatedAt = ?
+        WHERE id = ?`
+      ).run(
+        category,
+        referenceCode,
+        title,
+        issuer,
+        issuerNote,
+        recipient,
+        date,
+        location,
+        domain,
+        image,
+        pdfUrl,
+        summary,
+        quote,
+        showInScroll ? 1 : 0,
+        actor,
+        now,
+        docId
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO cms_awards (
+          id, category, referenceCode, title, issuer, issuerNote, recipient, date,
+          location, domain, image, pdfUrl, summary, quote, showInScroll,
+          createdBy, updatedBy, createdAt, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        docId,
+        category,
+        referenceCode,
+        title,
+        issuer,
+        issuerNote,
+        recipient,
+        date,
+        location,
+        domain,
+        image,
+        pdfUrl,
+        summary,
+        quote,
+        showInScroll ? 1 : 0,
+        actor,
+        actor,
+        now,
+        now
+      );
+    }
+
+    res.json({ ok: true, id: docId });
+  });
+
+  app.delete('/api/cms/awards/:id', requireAdminAuth, (req, res) => {
+    const awardId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    if (!ID_PATTERN.test(awardId) || awardId.length < 2 || awardId.length > 80) {
+      res.status(400).json({ error: 'Invalid award identifier.' });
+      return;
+    }
+    db.prepare('DELETE FROM cms_awards WHERE id = ?').run(awardId);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/cms/gallery', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const docId = body.id ? sanitizeSlugId(body.id, 'photo') : sanitizeSlugId(body.title, 'photo');
+    const title = clipText(body.title, 160);
+    const category = typeof body.category === 'string' ? body.category : '';
+    const categoryLabel = clipText(body.categoryLabel, 60);
+    const location = clipText(body.location, 120);
+    const caption = clipText(body.caption, 1000);
+    const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const linkedProjectId = clipText(body.linkedProjectId ?? '', 80);
+
+    if (!ID_PATTERN.test(docId) || docId.length < 2 || docId.length > 80) {
+      res.status(400).json({ error: 'Invalid gallery photo identifier.' });
+      return;
+    }
+    if (!VALID_GALLERY_CATEGORIES.has(category)) {
+      res.status(400).json({ error: 'Invalid gallery category.' });
+      return;
+    }
+    if (title.length < 2 || categoryLabel.length < 2 || location.length < 2 || caption.length < 2) {
+      res.status(400).json({ error: 'Please complete all required gallery photo fields.' });
+      return;
+    }
+    if (!isValidImageSource(image)) {
+      res.status(400).json({
+        error: 'Provide a valid photo URL or compressed image under 250KB.',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const actor = req.adminUser?.username || 'admin';
+    const existing = db
+      .prepare('SELECT id FROM cms_gallery WHERE id = ?')
+      .get(docId) as { id: string } | undefined;
+
+    if (existing) {
+      db.prepare(
+        `UPDATE cms_gallery SET
+          title = ?, category = ?, categoryLabel = ?, location = ?, caption = ?,
+          image = ?, linkedProjectId = ?, updatedBy = ?, updatedAt = ?
+        WHERE id = ?`
+      ).run(
+        title,
+        category,
+        categoryLabel,
+        location,
+        caption,
+        image,
+        linkedProjectId,
+        actor,
+        now,
+        docId
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO cms_gallery (
+          id, title, category, categoryLabel, location, caption, image,
+          linkedProjectId, createdBy, updatedBy, createdAt, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        docId,
+        title,
+        category,
+        categoryLabel,
+        location,
+        caption,
+        image,
+        linkedProjectId,
+        actor,
+        actor,
+        now,
+        now
+      );
+    }
+
+    res.json({ ok: true, id: docId });
+  });
+
+  app.delete('/api/cms/gallery/:id', requireAdminAuth, (req, res) => {
+    const photoId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    if (!ID_PATTERN.test(photoId) || photoId.length < 2 || photoId.length > 80) {
+      res.status(400).json({ error: 'Invalid gallery photo identifier.' });
+      return;
+    }
+    db.prepare('DELETE FROM cms_gallery WHERE id = ?').run(photoId);
+    res.json({ ok: true });
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // ==================== FRONTEND SERVING (DEV VITE / PROD DIST) ====================
+  const isProd = options.forceStatic || process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    const knownSpaRoots = new Set(['', 'about', 'services', 'projects', 'awards', 'gallery', 'contact', 'admin']);
+
+    app.use(
+      express.static(distDir, {
+        index: 'index.html',
+        redirect: false,
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.includes('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (normalized.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+        },
+      })
+    );
+
+    app.use((req, res) => {
+      const cleanPath = decodeURIComponent(req.path || '/').replace(/^\/+|\/+$/g, '');
+      const firstSegment = cleanPath.split('/')[0] || '';
+
+      if (cleanPath) {
+        const subIndex = path.resolve(distDir, cleanPath, 'index.html');
+        if (subIndex.startsWith(distDir + path.sep) && fs.existsSync(subIndex)) {
+          res.status(200).sendFile(subIndex);
+          return;
+        }
+      }
+
+      if (knownSpaRoots.has(firstSegment)) {
+        const fallbackIndex = path.join(distDir, 'index.html');
+        if (fs.existsSync(fallbackIndex)) {
+          res.status(200).sendFile(fallbackIndex);
+          return;
+        }
+      }
+
+      const notFoundHtml = path.join(distDir, '404.html');
+      if (fs.existsSync(notFoundHtml)) {
+        res.status(404).sendFile(notFoundHtml);
+        return;
+      }
+
+      res.status(404).send('Not Found');
+    });
+  }
+
+  return { app, db };
+}
+
+const isEntryPoint =
+  typeof process !== 'undefined' &&
+  Array.isArray(process.argv) &&
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isEntryPoint) {
+  createServerApp()
+    .then(({ app }) => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`K S Associates server listening on http://0.0.0.0:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start K S Associates server:', err);
+      process.exit(1);
+    });
+}

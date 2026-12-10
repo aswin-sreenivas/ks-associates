@@ -1,0 +1,397 @@
+{
+  "entities": {
+    "CmsProject": {
+      "title": "CmsProject",
+      "description": "Civil engineering, construction, or land surveying project record managed from the Admin Portal and merged into the public portfolio.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "URL-safe unique project identifier matching document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Public project headline."
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "Commercial Building",
+            "Apartment Building",
+            "Residential Building",
+            "Villa Project",
+            "Structural Works",
+            "Road Survey & Works"
+          ],
+          "description": "Architectural or civil classification."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["construction", "survey"],
+          "description": "Primary engineering division."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Ongoing", "Upcoming", "Completed", "Proposed"],
+          "description": "Current execution lifecycle status."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Project town, district, and state."
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Client or principal contractor organization name."
+        },
+        "clientSector": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Client industry or residential sector."
+        },
+        "totalArea": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Built-up area or corridor distance metric."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000,
+          "description": "Project cover image URL, local path, or compact compressed WebP/JPEG data URI."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500,
+          "description": "Public engineering scope summary."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether drawings or works are verified."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID that created the record."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID that last updated the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "projectType",
+        "category",
+        "status",
+        "location",
+        "clientName",
+        "clientSector",
+        "totalArea",
+        "image",
+        "description",
+        "verified",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CmsAward": {
+      "title": "CmsAward",
+      "description": "Certificate, award, or client endorsement managed from the Admin Portal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique award/certificate record ID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["award", "certificate", "testimonial"],
+          "description": "Credential record classification."
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Official certificate or award reference code."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Certificate or award headline."
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Issuing authority or endorsing client."
+        },
+        "issuerNote": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional issuer subtitle or accreditation."
+        },
+        "recipient": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Recipient organization."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Issue date or active period."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Project or issuing location."
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Engineering project or scope reference."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000,
+          "description": "Certificate preview image URL or compact data URI."
+        },
+        "pdfUrl": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Optional PDF document URL."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500,
+          "description": "Summary of certified work or award."
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional testimonial quote."
+        },
+        "showInScroll": {
+          "type": "boolean",
+          "description": "Whether to feature this record in the Homepage Clients & Awards marquee."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "referenceCode",
+        "title",
+        "issuer",
+        "issuerNote",
+        "recipient",
+        "date",
+        "location",
+        "domain",
+        "image",
+        "pdfUrl",
+        "summary",
+        "quote",
+        "showInScroll",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CmsGalleryPhoto": {
+      "title": "CmsGalleryPhoto",
+      "description": "Engineering elevation, CAD plan, or site fieldwork photograph displayed in the Gallery page.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["elevations", "plans", "fieldwork"]
+        },
+        "categoryLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000
+        },
+        "linkedProjectId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "categoryLabel",
+        "location",
+        "caption",
+        "image",
+        "linkedProjectId",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin record allowing delegated CMS edits.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/cms_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CmsProject" },
+      "description": "Managed civil projects and status overrides published to the website."
+    },
+    "/cms_awards/{awardId}": {
+      "schema": { "$ref": "#/entities/CmsAward" },
+      "description": "Managed awards, certificates, and client endorsements."
+    },
+    "/cms_gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/CmsGalleryPhoto" },
+      "description": "Managed architectural elevations, CAD drawings, and site photos."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Delegated admin access roster (PII isolated to admin readers only)."
+    }
+  }
+}

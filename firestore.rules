@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email.lower() == 'sreeachoosarjoos@gmail.com'
+        || request.auth.token.email.lower() == 'ksassociatesferoke@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (synchronized verbatim with firebase-blueprint.json)
+    function isValidCmsProject(data, docId) {
+      return data.keys().hasAll([
+          'id', 'title', 'projectType', 'category', 'status',
+          'location', 'clientName', 'clientSector', 'totalArea',
+          'image', 'description', 'verified', 'createdBy',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'projectType', 'category', 'status',
+          'location', 'clientName', 'clientSector', 'totalArea',
+          'image', 'description', 'verified', 'createdBy',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && data.id is string && data.id.size() >= 2 && data.id.size() <= 80 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.projectType in [
+          'Commercial Building',
+          'Apartment Building',
+          'Residential Building',
+          'Villa Project',
+          'Structural Works',
+          'Road Survey & Works'
+        ]
+        && data.category in ['construction', 'survey']
+        && data.status in ['Ongoing', 'Upcoming', 'Completed', 'Proposed']
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 140
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 140
+        && data.clientSector is string && data.clientSector.size() >= 2 && data.clientSector.size() <= 100
+        && data.totalArea is string && data.totalArea.size() <= 80
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 250000
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1500
+        && data.verified is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCmsAward(data, docId) {
+      return data.keys().hasAll([
+          'id', 'category', 'referenceCode', 'title', 'issuer',
+          'issuerNote', 'recipient', 'date', 'location', 'domain',
+          'image', 'pdfUrl', 'summary', 'quote', 'showInScroll',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'category', 'referenceCode', 'title', 'issuer',
+          'issuerNote', 'recipient', 'date', 'location', 'domain',
+          'image', 'pdfUrl', 'summary', 'quote', 'showInScroll',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && data.id is string && data.id.size() >= 2 && data.id.size() <= 80 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category in ['award', 'certificate', 'testimonial']
+        && data.referenceCode is string && data.referenceCode.size() >= 2 && data.referenceCode.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.issuer is string && data.issuer.size() >= 2 && data.issuer.size() <= 140
+        && data.issuerNote is string && data.issuerNote.size() <= 160
+        && data.recipient is string && data.recipient.size() >= 2 && data.recipient.size() <= 120
+        && data.date is string && data.date.size() >= 2 && data.date.size() <= 60
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 120
+        && data.domain is string && data.domain.size() >= 2 && data.domain.size() <= 180
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 250000
+        && data.pdfUrl is string && data.pdfUrl.size() <= 2048
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1500
+        && data.quote is string && data.quote.size() <= 1000
+        && data.showInScroll is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCmsGalleryPhoto(data, docId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'categoryLabel', 'location',
+          'caption', 'image', 'linkedProjectId', 'createdBy',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'categoryLabel', 'location',
+          'caption', 'image', 'linkedProjectId', 'createdBy',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && data.id is string && data.id.size() >= 2 && data.id.size() <= 80 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.category in ['elevations', 'plans', 'fieldwork']
+        && data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 60
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 120
+        && data.caption is string && data.caption.size() >= 2 && data.caption.size() <= 1000
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 250000
+        && data.linkedProjectId is string && data.linkedProjectId.size() <= 80
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminMember(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
+        && data.uid == docId
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role == 'admin'
+        && data.addedBy is string && data.addedBy == request.auth.uid && data.addedBy.size() <= 128 && data.addedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt == request.time;
+    }
+
+    // 4. Collection Rules
+    match /cms_projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(projectId)
+        && isValidCmsProject(incoming(), projectId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(projectId)
+        && isValidCmsProject(incoming(), projectId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedBy', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'projectType', 'category', 'status',
+            'location', 'clientName', 'clientSector', 'totalArea',
+            'image', 'description', 'verified', 'updatedBy', 'updatedAt'
+          ])
+        )
+        && isAdmin();
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    match /cms_awards/{awardId} {
+      allow get: if isValidId(awardId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(awardId)
+        && isValidCmsAward(incoming(), awardId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(awardId)
+        && isValidCmsAward(incoming(), awardId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'referenceCode', 'title', 'issuer',
+          'issuerNote', 'recipient', 'date', 'location', 'domain',
+          'image', 'pdfUrl', 'summary', 'quote', 'showInScroll',
+          'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(awardId) && isAdmin();
+    }
+
+    match /cms_gallery/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(photoId)
+        && isValidCmsGalleryPhoto(incoming(), photoId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(photoId)
+        && isValidCmsGalleryPhoto(incoming(), photoId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'categoryLabel', 'location',
+          'caption', 'image', 'linkedProjectId', 'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming(), adminUid)
+        && isSuperAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isSuperAdmin();
+    }
+  }
+}
