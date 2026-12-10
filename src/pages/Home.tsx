@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { COMPANY_INFO, SERVICES, ProjectItem, ServiceItem } from '../data/company';
-import { PageRoute, ServiceCategory } from '../types/app';
+import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { CertificatesAwardsSection } from '../components/CertificatesAwardsSection';
 import { Icon } from '../components/Icon';
 import { useCmsData } from '../context/CmsDataContext';
@@ -155,18 +155,21 @@ export const Home: React.FC<HomeProps> = ({
             </h1>
 
             <p className="ks-hero__lead">
-              10+ years of industry experience in civil construction &amp; land surveying.
+              10+ years of industry experience in civil construction &amp; land surveying in Feroke, Kozhikode.
             </p>
 
             <div className="ks-hero__actions">
-              <button
-                type="button"
-                onClick={() => onNavigate('projects')}
+              <a
+                href={getRoutePath('projects')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('projects');
+                }}
                 className="ks-btn ks-btn--gold"
               >
                 Explore Our Projects
                 <Icon name="arrow-right" />
-              </button>
+              </a>
 
               <button
                 type="button"
@@ -196,14 +199,17 @@ export const Home: React.FC<HomeProps> = ({
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('about')}
+            <a
+              href={getRoutePath('about')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('about');
+              }}
               className="ks-link-action"
             >
               About Leadership &amp; Practice
               <Icon name="arrow-right" className="ks-icon ks-icon--slide" />
-            </button>
+            </a>
           </div>
 
           <div className="ks-grid-vision">
@@ -301,14 +307,17 @@ export const Home: React.FC<HomeProps> = ({
                 </div>
 
                 <div className="ks-card__footer ks-card__footer--white">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('services', service.id)}
+                  <a
+                    href={getRoutePath('services', service.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('services', service.id);
+                    }}
                     className="ks-link-action"
                   >
                     Explore Service
                     <Icon name="arrow-right" />
-                  </button>
+                  </a>
                   <button
                     type="button"
                     onClick={() => onOpenContactModal(SERVICE_ID_TO_CATEGORY[service.id])}
@@ -331,18 +340,21 @@ export const Home: React.FC<HomeProps> = ({
               <span className="ks-kicker">Selected Portfolio</span>
               <h2 id="featured-projects-heading" className="ks-heading-lg">Our Projects</h2>
               <p className="ks-lead">
-                Actual architectural proposals, commercial developments, residential villas, and verified civil subcontract works.
+                Architectural proposals, commercial developments, residential villas, Total Station route surveys, and verified civil subcontract works across Calicut and Kerala.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('projects')}
+            <a
+              href={getRoutePath('projects')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('projects');
+              }}
               className="ks-btn ks-btn--olive"
             >
               View All Projects
               <Icon name="arrow-right" />
-            </button>
+            </a>
           </div>
 
           <div className="ks-grid-2">
@@ -389,15 +401,18 @@ export const Home: React.FC<HomeProps> = ({
                 </div>
 
                 <div className="ks-card__footer">
-                  <button
-                    type="button"
-                    onClick={() => onOpenProjectModal(project)}
+                  <a
+                    href={`/projects/${project.id}/`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenProjectModal(project);
+                    }}
                     className="ks-link-action ks-stretched-trigger"
                     aria-label={`View Drawings & Details — ${project.title}`}
                   >
                     View Drawings &amp; Details
                     <Icon name="arrow-right" />
-                  </button>
+                  </a>
                   {project.totalArea && (
                     <span className="ks-card__note font-numeric">{project.totalArea}</span>
                   )}
@@ -451,7 +466,7 @@ export const Home: React.FC<HomeProps> = ({
             Have a Project in Mind?
           </h2>
           <p className="ks-lead ks-lead--light">
-            Let&apos;s discuss your next construction or land surveying requirement with our engineering team in Feroke, Calicut.
+            Let&apos;s discuss your next building construction or Total Station land surveying requirement with our engineering team in Feroke, Kozhikode.
           </p>
 
           <div className="ks-cta-actions">

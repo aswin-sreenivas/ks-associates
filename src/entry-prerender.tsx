@@ -1,7 +1,7 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * K S Associates – Static Prerender Entry Point for Independent Page HTML Generation
+ * K S Associates – Static Prerender Entry Point for Independent Page & Project HTML Generation
  */
 
 import React from 'react';
@@ -13,16 +13,19 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SvgSprite } from './components/Icon';
 import { AppRoute, VALID_PAGE_ROUTES } from './types/app';
 import { CmsDataProvider } from './context/CmsDataContext';
+import { PROJECTS, ProjectItem } from './data/company';
 import {
   IS_STAGING,
   OFFICIAL_SITE_ORIGIN,
   buildPageJsonLd,
   getPageSeoConfig,
+  getProjectSeoConfig,
+  resolveAbsoluteAssetUrl,
 } from './utils/seo';
 
 const noop = () => {};
 
-export { VALID_PAGE_ROUTES, IS_STAGING, OFFICIAL_SITE_ORIGIN };
+export { VALID_PAGE_ROUTES, IS_STAGING, OFFICIAL_SITE_ORIGIN, PROJECTS };
 
 async function renderRouteHtml(route: AppRoute): Promise<string> {
   let routeElement: React.ReactElement;
@@ -78,10 +81,6 @@ async function renderRouteHtml(route: AppRoute): Promise<string> {
           </main>
           <Footer onNavigate={noop} />
           <WhatsAppButton />
-          {false}
-          {null}
-          {false}
-          {null}
         </div>
       </ErrorBoundary>
     </CmsDataProvider>
@@ -101,6 +100,36 @@ export async function prerenderRoute(route: AppRoute) {
     canonicalUrl,
     imageUrl: absoluteImageUrl,
     imageAlt: config.imageAlt,
+    robotsContent,
+    jsonLdString: JSON.stringify(jsonLd),
+  };
+}
+
+export async function prerenderProjectRoute(project: ProjectItem) {
+  const projectConfig = getProjectSeoConfig(project);
+  const { canonicalUrl, robotsContent } = getPageSeoConfig(
+    'projects',
+    projectConfig.canonicalPath
+  );
+  const imageUrl = resolveAbsoluteAssetUrl(projectConfig.image);
+  const jsonLd = buildPageJsonLd('projects', {
+    canonicalUrl,
+    title: projectConfig.title,
+    description: projectConfig.description,
+    imageUrl,
+    project,
+  });
+  const appHtml = await renderRouteHtml('projects');
+
+  return {
+    route: 'projects' as AppRoute,
+    projectId: project.id,
+    appHtml,
+    title: projectConfig.title,
+    description: projectConfig.description,
+    canonicalUrl,
+    imageUrl,
+    imageAlt: projectConfig.imageAlt,
     robotsContent,
     jsonLdString: JSON.stringify(jsonLd),
   };

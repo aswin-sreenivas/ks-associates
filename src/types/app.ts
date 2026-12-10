@@ -59,9 +59,6 @@ export function parseRouteFromLocation(pathname: string, hash: string): AppRoute
 
   if (segments.length === 0) {
     const hashSegment = hash.replace(/^#\/?/, '').split('?')[0].split('/')[0].toLowerCase();
-    if (hashSegment === 'admin') {
-      return 'admin';
-    }
     if (isValidPageRoute(hashSegment)) {
       return hashSegment;
     }
@@ -71,10 +68,6 @@ export function parseRouteFromLocation(pathname: string, hash: string): AppRoute
   const firstSegment = segments[0].toLowerCase();
 
   if (firstSegment === 'admin') {
-    const subSegment = segments[1]?.toLowerCase();
-    if (segments.length === 1 || (segments.length === 2 && (subSegment === 'login' || subSegment === 'dashboard'))) {
-      return 'admin';
-    }
     return 'not-found';
   }
 

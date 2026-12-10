@@ -64,14 +64,17 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       <header className={`ks-navbar ${isTransparent ? 'ks-navbar--hero' : 'ks-navbar--solid'}`}>
         <div className="corporate-container ks-navbar-row">
-          <button
-            type="button"
-            onClick={() => handleNavClick('home')}
+          <a
+            href={getRoutePath('home')}
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavClick('home');
+            }}
             className="ks-brand-trigger"
             aria-label="K S Associates – Return to Homepage"
           >
             <Logo variant="light" size="md" showTagline={true} />
-          </button>
+          </a>
 
           <nav aria-label="Primary Navigation" className="ks-nav-desktop">
             {NAV_LINKS.map((link) => {

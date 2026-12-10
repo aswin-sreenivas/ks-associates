@@ -14,13 +14,16 @@ import {
   AppRoute,
   PageRoute,
   ServiceCategory,
-  getAdminRoutePath,
   getRoutePath,
   parseProjectIdFromPathname,
   parseRouteFromLocation,
 } from './types/app';
 import { Icon, SvgSprite } from './components/Icon';
-import { updatePageSeo } from './utils/seo';
+import {
+  getProjectSeoConfig,
+  initSearchAndAnalyticsReadiness,
+  updatePageSeo,
+} from './utils/seo';
 import { getLoadedPageComponent, preloadPageComponent } from './utils/pageLoader';
 import { CmsDataProvider, useCmsData } from './context/CmsDataContext';
 
@@ -65,7 +68,6 @@ const Gallery = lazyWithRecovery(() =>
 const Contact = lazyWithRecovery(() =>
   import('./pages/Contact').then((m) => ({ default: m.Contact }))
 );
-const Admin = lazyWithRecovery(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const NotFound = lazyWithRecovery(() =>
   import('./pages/NotFound').then((m) => ({ default: m.NotFound }))
 );
@@ -108,7 +110,7 @@ function scrollToSectionWithRetry(sectionId: string, attemptsLeft = 10) {
 }
 
 function AppContent() {
-  const { projects, isAdminUser, authReady } = useCmsData();
+  const { projects } = useCmsData();
   const [initialState] = useState(() => resolveInitialLocation(PROJECTS));
   const [currentPage, setCurrentPage] = useState<AppRoute>(initialState.route);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(initialState.project);
@@ -177,33 +179,19 @@ function AppContent() {
     };
   }, [projects]);
 
+  // Initialize optional Search Console, Bing Webmaster & GA4 hooks (when configured via env)
+  useEffect(() => {
+    initSearchAndAnalyticsReadiness();
+  }, []);
+
   // Dynamically update document title, canonical URL, robots directives, OG & Twitter metadata
   useEffect(() => {
     if (selectedProject) {
-      updatePageSeo('projects', {
-        title: `${selectedProject.title} | Architectural Project – K S Associates`,
-        description: selectedProject.description,
-        image: selectedProject.image,
-      });
+      updatePageSeo('projects', getProjectSeoConfig(selectedProject));
     } else {
       updatePageSeo(currentPage);
     }
   }, [currentPage, selectedProject]);
-
-  // Synchronize /admin/login <-> /admin/ based on server session status
-  useEffect(() => {
-    if (typeof window === 'undefined' || currentPage !== 'admin' || !authReady) return;
-    const expectedPath = getAdminRoutePath(isAdminUser);
-    const normalizedCurrent = window.location.pathname.replace(/\/+$/, '') || '/';
-    const normalizedExpected = expectedPath.replace(/\/+$/, '') || '/';
-    if (normalizedCurrent !== normalizedExpected) {
-      try {
-        window.history.replaceState(null, '', expectedPath);
-      } catch {
-        // Ignore history restrictions in sandboxed frames
-      }
-    }
-  }, [currentPage, isAdminUser, authReady]);
 
   // Back to top scroll listener
   useEffect(() => {
@@ -218,12 +206,7 @@ function AppContent() {
 
   const handleNavigate = useCallback(
     (page: AppRoute, hashSection?: string) => {
-      const resolveTargetPath = () => {
-        if (page === 'admin' && !hashSection) {
-          return getAdminRoutePath(isAdminUser);
-        }
-        return getRoutePath(page, hashSection);
-      };
+      const resolveTargetPath = () => getRoutePath(page, hashSection);
 
       const commitNavigation = () => {
         startTransition(() => {
@@ -272,30 +255,8 @@ function AppContent() {
 
       commitNavigation();
     },
-    [isAdminUser]
+    []
   );
-
-  // Hidden Admin Keyboard Shortcut (Ctrl+Shift+A / Cmd+Shift+A)
-  useEffect(() => {
-    const handleAdminShortcut = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tagName = target?.tagName?.toLowerCase();
-      if (
-        tagName === 'input' ||
-        tagName === 'textarea' ||
-        tagName === 'select' ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        handleNavigate('admin');
-      }
-    };
-    window.addEventListener('keydown', handleAdminShortcut);
-    return () => window.removeEventListener('keydown', handleAdminShortcut);
-  }, [handleNavigate]);
 
   const handleOpenContactModal = useCallback((service?: ServiceCategory) => {
     setContactDefaultService(service || '');
@@ -376,7 +337,6 @@ function AppContent() {
             const PreloadedAwards = getLoadedPageComponent('awards');
             const PreloadedGallery = getLoadedPageComponent('gallery');
             const PreloadedContact = getLoadedPageComponent('contact');
-            const PreloadedAdmin = getLoadedPageComponent('admin');
             const PreloadedNotFound = getLoadedPageComponent('not-found');
 
             if (currentPage === 'home' && PreloadedHome) {
@@ -434,10 +394,7 @@ function AppContent() {
             if (currentPage === 'contact' && PreloadedContact) {
               return <PreloadedContact />;
             }
-            if (currentPage === 'admin' && PreloadedAdmin) {
-              return <PreloadedAdmin onNavigate={handleNavigate} />;
-            }
-            if (currentPage === 'not-found' && PreloadedNotFound) {
+            if ((currentPage === 'not-found' || currentPage === 'admin') && PreloadedNotFound) {
               return <PreloadedNotFound onNavigate={handleNavigate} />;
             }
 
@@ -490,8 +447,9 @@ function AppContent() {
                   />
                 )}
                 {currentPage === 'contact' && <Contact />}
-                {currentPage === 'admin' && <Admin onNavigate={handleNavigate} />}
-                {currentPage === 'not-found' && <NotFound onNavigate={handleNavigate} />}
+                {(currentPage === 'not-found' || currentPage === 'admin') && (
+                  <NotFound onNavigate={handleNavigate} />
+                )}
               </Suspense>
             );
           })()}

@@ -43,7 +43,7 @@ export const Contact: React.FC = () => {
             <span className="ks-kicker ks-kicker--light">Engineering Consultation &amp; Desk</span>
             <h1 className="ks-page-header__title">Contact Us</h1>
             <p className="ks-page-header__desc">
-              Reach our engineering office in Feroke, Calicut to discuss building construction works or precision land surveying.
+              Reach our engineering office in Feroke, Kozhikode (Calicut) for building construction services, RCC structural works, or Total Station and DGPS land surveying across Kerala.
             </p>
           </div>
         </div>

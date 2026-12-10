@@ -2341,7 +2341,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    const knownSpaRoots = new Set(['', 'about', 'services', 'projects', 'awards', 'gallery', 'contact', 'admin']);
+    const knownSpaRoots = new Set(['', 'about', 'services', 'projects', 'awards', 'gallery', 'contact']);
 
     app.use(
       express.static(distDir, {

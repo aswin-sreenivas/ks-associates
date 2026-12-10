@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState, useId } from 'react';
 import { ProjectItem } from '../data/company';
-import { PageRoute, ServiceCategory } from '../types/app';
+import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { Icon } from '../components/Icon';
 import { useCmsData } from '../context/CmsDataContext';
@@ -168,7 +168,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                       {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
                       <img
                         src={item.image}
-                        alt={`${item.title} — ${item.location}`}
+                        alt={`${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`}
                         width={880}
                         height={535}
                         loading={index === 0 ? 'eager' : 'lazy'}
@@ -232,14 +232,17 @@ export const Gallery: React.FC<GalleryProps> = ({
             >
               Discuss Your Project
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('projects')}
+            <a
+              href={getRoutePath('projects')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('projects');
+              }}
               className="ks-btn ks-btn--subtle"
             >
               View All Projects
               <Icon name="arrow-right" />
-            </button>
+            </a>
           </div>
         </section>
       </div>

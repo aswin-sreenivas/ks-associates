@@ -10,7 +10,7 @@ import {
   COMPANY_INFO,
   AwardCertificateItem,
 } from '../data/company';
-import { PageRoute, ServiceCategory } from '../types/app';
+import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { Icon, IconName } from '../components/Icon';
 import { useCmsData } from '../context/CmsDataContext';
@@ -233,14 +233,17 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
             >
               Request Verification
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('projects')}
+            <a
+              href={getRoutePath('projects')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('projects');
+              }}
               className="ks-btn ks-btn--subtle"
             >
               View Projects
               <Icon name="arrow-right" />
-            </button>
+            </a>
           </div>
         </section>
       </div>

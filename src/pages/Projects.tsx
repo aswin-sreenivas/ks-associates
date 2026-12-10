@@ -6,7 +6,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { CREDENTIALS_DATA, ProjectItem } from '../data/company';
-import { PageRoute } from '../types/app';
+import { PageRoute, getRoutePath } from '../types/app';
 import { Icon } from '../components/Icon';
 import { useCmsData } from '../context/CmsDataContext';
 
@@ -73,7 +73,7 @@ export const Projects: React.FC<ProjectsProps> = ({
             <span className="ks-kicker ks-kicker--light">Architectural Drawings &amp; Civil Works</span>
             <h1 className="ks-page-header__title">Projects &amp; Portfolio</h1>
             <p className="ks-page-header__desc">
-              Explore our commercial developments, residential villas, land surveying assignments, and documented civil subcontract works.
+              Explore our commercial buildings, custom villas, Total Station &amp; DGPS land surveying assignments, and documented civil subcontract works across Feroke, Kozhikode, and Kerala.
             </p>
           </div>
         </div>
@@ -295,16 +295,20 @@ export const Projects: React.FC<ProjectsProps> = ({
 
                   {project.hasBlueprintPlaceholder ? (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => onOpenProjectModal(project)}
+                      <a
+                        href={`/projects/${project.id}/`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onOpenProjectModal(project);
+                        }}
                         className="sr-only ks-stretched-trigger"
                       >
                         Inspect drawings for {project.title}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
+                      </a>
+                      <a
+                        href={getRoutePath('contact')}
+                        onClick={(e) => {
+                          e.preventDefault();
                           if (onNavigate) {
                             onNavigate('contact');
                           } else {
@@ -315,17 +319,20 @@ export const Projects: React.FC<ProjectsProps> = ({
                       >
                         Request Plans
                         <Icon name="arrow-right" />
-                      </button>
+                      </a>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => onOpenProjectModal(project)}
+                    <a
+                      href={`/projects/${project.id}/`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenProjectModal(project);
+                      }}
                       className="ks-link-action ks-stretched-trigger"
                     >
                       View Details
                       <Icon name="arrow-right" />
-                    </button>
+                    </a>
                   )}
                 </div>
               </article>
@@ -346,9 +353,23 @@ export const Projects: React.FC<ProjectsProps> = ({
               Certificate dated {CREDENTIALS_DATA.certificate.issueDate} issued by {CREDENTIALS_DATA.certificate.issuer} records K S Associates&apos; subcontract execution of RCC foundations, columns, beams, and slabs in compliance with approved drawings.
             </p>
           </div>
-          <button type="button" onClick={onOpenContactModal} className="ks-btn ks-btn--olive">
-            Enquire for Subcontracts
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onOpenContactModal} className="ks-btn ks-btn--olive">
+              Enquire for Subcontracts
+            </button>
+            <a
+              href={getRoutePath('awards')}
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('awards');
+                }
+              }}
+              className="ks-btn ks-btn--subtle"
+            >
+              Verify Certificate
+            </a>
+          </div>
         </section>
       </div>
     </div>

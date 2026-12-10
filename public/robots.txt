@@ -1,10 +1,16 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 User-agent: Googlebot
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
-Sitemap: https://ksassociatesengineeringconstructionsurvey.com/sitemap.xml
+Sitemap: https://ksassociates.vercel.app/sitemap.xml

@@ -168,22 +168,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <span>
               Website built by <strong className="text-[#C6A65B]">ShadowStack.web</strong>
             </span>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onMouseEnter={() => {
-                void preloadPageComponent('admin');
-              }}
-              onFocus={() => {
-                void preloadPageComponent('admin');
-              }}
-              onClick={() => onNavigate('admin')}
-              className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] text-white/40 hover:text-[#C6A65B] transition-colors rounded-[2px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A65B]"
-              aria-label="Administrator Portal Login"
-              title="Admin Access"
-            >
-              <Icon name="lock" className="w-3.5 h-3.5" />
-            </button>
           </p>
         </div>
       </div>

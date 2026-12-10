@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { COMPANY_INFO, ProjectItem } from '../data/company';
-import { PageRoute, ServiceCategory } from '../types/app';
+import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { ClientsSection } from '../components/ClientsSection';
 import heroImg1 from '@/src/assets/images/ks_hero_render_1793621473732.jpg';
 import constructionRccImg from '@/src/assets/images/ks_construction_rcc_1793621557021.jpg';
@@ -28,6 +28,7 @@ interface AboutProps {
 }
 
 export const About: React.FC<AboutProps> = ({
+  onNavigate,
   onOpenContactModal,
   onOpenProjectModal,
 }) => {
@@ -139,7 +140,7 @@ export const About: React.FC<AboutProps> = ({
 
             <div className="space-y-4 text-[15px] sm:text-base text-[#4A4D46] leading-relaxed">
               <p>
-                <strong className="text-[#292B27]">{COMPANY_INFO.fullName}</strong> is a civil engineering and construction company committed to delivering high-quality construction solutions with excellence, reliability and professionalism. Operating with GSTIN registration <span className="font-numeric text-[#292B27] font-bold">{COMPANY_INFO.gstin}</span> from our primary office in the Farook Hospital Complex (Feroke, Calicut), we provide specialized civil engineering and surveying services across Kerala.
+                <strong className="text-[#292B27]">{COMPANY_INFO.fullName}</strong> is one of the dedicated engineering and construction companies in Feroke, Kozhikode, committed to delivering reliable building construction services in Calicut and precision land surveying with integrity and professionalism. Operating with GSTIN registration <span className="font-numeric text-[#292B27] font-bold">{COMPANY_INFO.gstin}</span> from our office in Farook Hospital Complex, we serve residential, commercial, and institutional clients across Kerala.
               </p>
               <p>
                 Our services focus on planning, designing and executing construction projects with meticulous attention to quality, safety and customer satisfaction. We aim to turn our clients' visions into reality through innovative ideas, skilled workmanship and strong foundations.
@@ -514,13 +515,25 @@ export const About: React.FC<AboutProps> = ({
               Get in touch for construction subcontracts, land boundary surveying, or residential and commercial building works.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenContactModal()}
-            className="ks-btn ks-btn--gold"
-          >
-            Request Consultation
-          </button>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenContactModal()}
+              className="ks-btn ks-btn--gold"
+            >
+              Request Consultation
+            </button>
+            <a
+              href={getRoutePath('services')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('services');
+              }}
+              className="ks-btn ks-btn--ghost-light"
+            >
+              Explore Services
+            </a>
+          </div>
         </section>
       </div>
     </div>

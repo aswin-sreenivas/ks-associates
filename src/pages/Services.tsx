@@ -6,7 +6,7 @@
 
 import React, { useEffect } from 'react';
 import { COMPANY_INFO, CREDENTIALS_DATA } from '../data/company';
-import { PageRoute, ServiceCategory } from '../types/app';
+import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import constructionRccImg from '@/src/assets/images/ks_construction_rcc_1793621557021.jpg';
 import surveyingSiteImg from '@/src/assets/images/ks_surveying_site_1793621570744.jpg';
 import constructionRccWebp from '@/src/assets/optimized/ks_construction_rcc.webp';
@@ -43,7 +43,7 @@ export const Services: React.FC<ServicesProps> = ({
             <span className="ks-kicker ks-kicker--light">Multidisciplinary Engineering Practice</span>
             <h1 className="ks-page-header__title">Our Core Services</h1>
             <p className="ks-page-header__desc">
-              Two synchronized disciplines providing end-to-end technical clarity: structural building construction and precision land surveying.
+              Trusted civil contractors in Feroke, Kozhikode delivering building construction services in Calicut alongside precision Total Station and DGPS land surveying across Kerala.
             </p>
           </div>
         </div>
@@ -70,7 +70,7 @@ export const Services: React.FC<ServicesProps> = ({
               </blockquote>
 
               <p className="text-sm text-[#4A4D46] leading-relaxed">
-                We handle comprehensive civil construction works with an unwavering focus on structural stability. The firm has documented subcontract experience covering RCC foundations, column placement, beam alignment, and suspended slab casting on public infrastructure in Kerala.
+                Operating among established construction companies in Feroke, we execute comprehensive building construction services in Calicut for residential, villa, and commercial sites alongside certified RCC foundations, column framing, beam alignment, and suspended slab subcontracting on public infrastructure in Kerala.
               </p>
 
               <div className="space-y-2 pt-1">
@@ -114,13 +114,27 @@ export const Services: React.FC<ServicesProps> = ({
                   Enquire for Construction Works
                   <Icon name="arrow-right" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('projects')}
+                <a
+                  href={getRoutePath('projects')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('projects');
+                  }}
                   className="ks-btn ks-btn--subtle"
                 >
                   View Structural Projects
-                </button>
+                </a>
+                <a
+                  href={getRoutePath('awards')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('awards');
+                  }}
+                  className="ks-link-action"
+                >
+                  Subcontract Certificates
+                  <Icon name="arrow-right" />
+                </a>
               </div>
             </div>
 
@@ -188,7 +202,7 @@ export const Services: React.FC<ServicesProps> = ({
               </blockquote>
 
               <p className="text-sm text-[#4A4D46] leading-relaxed">
-                Before architects place a room or civil engineers begin site work, the physical terrain and boundaries must be established without ambiguity. Using Total Station, DGPS, aerial, and satellite workflows, our surveying operations cover topographical and contour mapping, road and route surveys, pile and column setting-out, earthwork quantity calculation, as-built documentation, and land development layouts across Kerala.
+                Before architects place a room or civil contractors mobilize excavation, physical terrain and property lines must be verified without ambiguity. Our land surveying services in Kozhikode deliver Total Station surveying in Kerala, DGPS surveying services in Kerala, topographical and contour mapping, highway route surveys, pile and column setting-out, earthwork quantity calculation, and land development layouts.
               </p>
 
               <div className="space-y-2 pt-1">
@@ -221,6 +235,16 @@ export const Services: React.FC<ServicesProps> = ({
                   Enquire for Surveying
                   <Icon name="arrow-right" />
                 </button>
+                <a
+                  href={getRoutePath('projects')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('projects');
+                  }}
+                  className="ks-btn ks-btn--subtle"
+                >
+                  Explore Survey Projects
+                </a>
                 <a href={`tel:${COMPANY_INFO.phone}`} className="ks-btn ks-btn--subtle">
                   <Icon name="phone" className="ks-icon ks-icon--gold" />
                   <span>
