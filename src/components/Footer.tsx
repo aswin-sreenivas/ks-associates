@@ -155,22 +155,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         </div>
 
         <div className="ks-footer-bottom">
-          <p>
-            <button
-              type="button"
-              onMouseEnter={() => {
-                void preloadPageComponent('admin');
-              }}
-              onFocus={() => {
-                void preloadPageComponent('admin');
-              }}
-              onClick={() => onNavigate('admin')}
-              className="inline-flex items-center justify-center min-w-[24px] min-h-[24px] -ml-1.5 mr-0.5 text-inherit hover:text-[#C6A65B] transition-colors rounded-[2px] cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A65B]"
-              aria-label="Administrator Portal Login"
-            >
-              ©
-            </button>
-            {currentYear} <strong className="text-white">K S Associates</strong>. All rights reserved. Engineering Construction &amp; Surveying.
+          <p className="flex flex-wrap items-center gap-1.5">
+            <span>
+              © {currentYear} <strong className="text-white">K S Associates</strong>. All rights reserved. Engineering Construction &amp; Surveying.
+            </span>
           </p>
           <p className="ks-footer-legal">
             <span>GSTIN: {COMPANY_INFO.gstin}</span>
@@ -180,6 +168,22 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <span>
               Website built by <strong className="text-[#C6A65B]">ShadowStack.web</strong>
             </span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onMouseEnter={() => {
+                void preloadPageComponent('admin');
+              }}
+              onFocus={() => {
+                void preloadPageComponent('admin');
+              }}
+              onClick={() => onNavigate('admin')}
+              className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] text-white/40 hover:text-[#C6A65B] transition-colors rounded-[2px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A65B]"
+              aria-label="Administrator Portal Login"
+              title="Admin Access"
+            >
+              <Icon name="lock" className="w-3.5 h-3.5" />
+            </button>
           </p>
         </div>
       </div>

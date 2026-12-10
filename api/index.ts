@@ -10,8 +10,30 @@ function getServerApp() {
   return cachedServerPromise;
 }
 
+function normalizeRewrittenApiUrl(req: IncomingMessage): void {
+  const rawUrl = req.url || '/api';
+  const parsed = new URL(rawUrl, 'http://localhost');
+  const rewrittenPath = parsed.searchParams.get('__path');
+
+  if (rewrittenPath !== null) {
+    parsed.searchParams.delete('__path');
+    const cleanSubPath = rewrittenPath.replace(/^\/+/, '');
+    const remainingQuery = parsed.searchParams.toString();
+    req.url = cleanSubPath
+      ? `/api/${cleanSubPath}${remainingQuery ? `?${remainingQuery}` : ''}`
+      : `/api${remainingQuery ? `?${remainingQuery}` : ''}`;
+    return;
+  }
+
+  if (parsed.pathname === '/api/index') {
+    const remainingQuery = parsed.searchParams.toString();
+    req.url = `/api${remainingQuery ? `?${remainingQuery}` : ''}`;
+  }
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
+    normalizeRewrittenApiUrl(req);
     const { app } = await getServerApp();
 
     const maybeParsedReq = req as IncomingMessage & { body?: unknown; _body?: boolean };

@@ -23,6 +23,9 @@ import {
   fetchAllCmsCollections,
   loginAdminWithCredentials,
   logoutAdminSession,
+  mapCmsAwardToAwardItem,
+  mapCmsGalleryToGalleryItem,
+  mapCmsProjectToProjectItem,
   setupInitialAdmin,
 } from '../services/cmsService';
 
@@ -31,6 +34,7 @@ interface CmsDataContextValue {
   awards: AwardCertificateItem[];
   scrollRecords: AwardCertificateItem[];
   galleryItems: GalleryItem[];
+  cmsProjectsRaw: CmsProjectDoc[];
   cmsProjectIds: Set<string>;
   cmsAwardIds: Set<string>;
   cmsGalleryIds: Set<string>;
@@ -44,6 +48,7 @@ interface CmsDataContextValue {
   authMode: AdminAuthMode;
   needsSetup: boolean;
   ephemeralStorage: boolean;
+  blobStorageEnabled: boolean;
   unavailableReason: string | null;
   adminToken: string | null;
   adminUsername: string | null;
@@ -61,6 +66,7 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   awards: CERTIFICATES_AND_AWARDS,
   scrollRecords: SCROLL_CLIENTS_AND_AWARDS,
   galleryItems: [],
+  cmsProjectsRaw: [],
   cmsProjectIds: new Set(),
   cmsAwardIds: new Set(),
   cmsGalleryIds: new Set(),
@@ -74,6 +80,7 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   authMode: 'claimed',
   needsSetup: false,
   ephemeralStorage: false,
+  blobStorageEnabled: false,
   unavailableReason: null,
   adminToken: null,
   adminUsername: null,
@@ -86,94 +93,9 @@ const CmsDataContext = createContext<CmsDataContextValue>({
   refreshCmsData: async () => {},
 });
 
-function mapCmsProject(docData: CmsProjectDoc, baseProject?: ProjectItem): ProjectItem {
-  const useCustomImage = Boolean(docData.image && docData.image !== baseProject?.image);
-  return {
-    id: docData.id,
-    title: docData.title,
-    projectType: docData.projectType,
-    category: docData.category,
-    status: docData.status,
-    location: docData.location,
-    client: {
-      name: docData.clientName,
-      contactPerson: baseProject?.client.contactPerson,
-      sector: docData.clientSector,
-      engagementScope:
-        baseProject?.client.engagementScope || `${docData.projectType} · ${docData.location}`,
-    },
-    verified: docData.verified,
-    image: docData.image,
-    thumbnailWebp: useCustomImage ? undefined : baseProject?.thumbnailWebp,
-    cadDrawing: baseProject?.cadDrawing,
-    drawings: baseProject?.drawings || [
-      {
-        label: docData.category === 'survey' ? 'Survey Field View' : 'Project Elevation / Site View',
-        type: 'exterior',
-        image: docData.image,
-        caption: docData.description,
-      },
-    ],
-    areaDetails: baseProject?.areaDetails,
-    totalArea: docData.totalArea || baseProject?.totalArea,
-    availableMaterials: baseProject?.availableMaterials || [
-      `${docData.projectType} Scope`,
-      `Status: ${docData.status}`,
-      docData.location,
-    ],
-    description: docData.description,
-    subcontractDetails: baseProject?.subcontractDetails,
-  };
-}
-
-function mapCmsAward(
-  docData: CmsAwardDoc,
-  baseAward?: AwardCertificateItem
-): AwardCertificateItem {
-  const useCustomImage = Boolean(docData.image && docData.image !== baseAward?.image);
-  return {
-    id: docData.id,
-    category: docData.category,
-    referenceCode: docData.referenceCode,
-    title: docData.title,
-    issuer: docData.issuer,
-    issuerNote: docData.issuerNote || undefined,
-    recipient: docData.recipient,
-    date: docData.date,
-    location: docData.location,
-    domain: docData.domain,
-    image: docData.image,
-    thumbnailWebp: useCustomImage ? undefined : baseAward?.thumbnailWebp,
-    pdfUrl: docData.pdfUrl || undefined,
-    mediaFit: baseAward?.mediaFit || (docData.pdfUrl ? 'document' : 'cover'),
-    imageAlt: `${docData.title} — ${docData.issuer}`,
-    summary: docData.summary,
-    quote: docData.quote || undefined,
-    clientRole: baseAward?.clientRole,
-    highlights: baseAward?.highlights || [
-      `Category: ${docData.category}`,
-      `Issuer: ${docData.issuer}`,
-      `Location: ${docData.location}`,
-    ],
-    disclaimer: baseAward?.disclaimer,
-  };
-}
-
-function mapCmsGallery(docData: CmsGalleryDoc, baseItem?: GalleryItem): GalleryItem {
-  const useCustomImage = Boolean(docData.image && docData.image !== baseItem?.image);
-  return {
-    id: docData.id,
-    title: docData.title,
-    category: docData.category,
-    categoryLabel: docData.categoryLabel,
-    location: docData.location,
-    caption: docData.caption,
-    image: docData.image,
-    thumbnailWebp: useCustomImage ? undefined : baseItem?.thumbnailWebp,
-    linkedProjectId: docData.linkedProjectId || undefined,
-    isCmsManaged: true,
-  };
-}
+const mapCmsProject = mapCmsProjectToProjectItem;
+const mapCmsAward = mapCmsAwardToAwardItem;
+const mapCmsGallery = mapCmsGalleryToGalleryItem;
 
 export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cmsProjects, setCmsProjects] = useState<CmsProjectDoc[]>([]);
@@ -193,6 +115,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [authMode, setAuthMode] = useState<AdminAuthMode>('claimed');
   const [needsSetup, setNeedsSetup] = useState(false);
   const [ephemeralStorage, setEphemeralStorage] = useState(false);
+  const [blobStorageEnabled, setBlobStorageEnabled] = useState(false);
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -236,6 +159,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAuthMode(status.authMode);
     setNeedsSetup(status.needsSetup);
     setEphemeralStorage(Boolean(status.ephemeralStorage));
+    setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
     setUnavailableReason(status.unavailableReason || null);
     if (status.authMode !== 'unavailable') {
       if (status.authenticated && status.username) {
@@ -281,6 +205,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
         setEphemeralStorage(Boolean(status.ephemeralStorage));
+        setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
         setUnavailableReason(status.unavailableReason || null);
         if (status.authenticated && status.username) {
           setAdminUsername(status.username);
@@ -314,6 +239,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAuthMode(status.authMode);
         setNeedsSetup(status.needsSetup);
         setEphemeralStorage(Boolean(status.ephemeralStorage));
+        setBlobStorageEnabled(Boolean(status.blobStorageEnabled));
         setUnavailableReason(null);
         if (status.authenticated && status.username) {
           setAdminUsername(status.username);
@@ -482,6 +408,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       awards,
       scrollRecords,
       galleryItems,
+      cmsProjectsRaw: cmsProjects,
       cmsProjectIds,
       cmsAwardIds,
       cmsGalleryIds,
@@ -495,6 +422,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authMode,
       needsSetup,
       ephemeralStorage,
+      blobStorageEnabled,
       unavailableReason,
       adminToken,
       adminUsername,
@@ -511,6 +439,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       awards,
       scrollRecords,
       galleryItems,
+      cmsProjects,
       cmsProjectIds,
       cmsAwardIds,
       cmsGalleryIds,
@@ -524,6 +453,7 @@ export const CmsDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authMode,
       needsSetup,
       ephemeralStorage,
+      blobStorageEnabled,
       unavailableReason,
       adminToken,
       adminUsername,

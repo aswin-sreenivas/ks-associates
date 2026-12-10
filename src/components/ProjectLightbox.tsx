@@ -108,6 +108,14 @@ export const ProjectLightbox: React.FC<ProjectLightboxProps> = ({
             <span className="text-white/85 hidden sm:inline">
               Status: <strong className="text-white font-medium">{project.status}</strong>
             </span>
+            {project.completionDate && (
+              <>
+                <span className="text-white/30 hidden md:inline" aria-hidden="true">|</span>
+                <span className="text-white/85 hidden md:inline">
+                  Completion: <strong className="text-[#C6A65B] font-medium">{project.completionDate}</strong>
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -377,6 +385,12 @@ export const ProjectLightbox: React.FC<ProjectLightboxProps> = ({
                   <p className="text-[11px] text-[#595B53] leading-relaxed pt-0.5">
                     {project.client.engagementScope}
                   </p>
+                  {project.completionDate && (
+                    <div className="pt-1.5 mt-1.5 border-t border-[#292B27]/8 flex items-center justify-between text-[11px]">
+                      <span className="text-[#595B53]">Completion Date:</span>
+                      <span className="font-numeric font-bold text-[#343A24]">{project.completionDate}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

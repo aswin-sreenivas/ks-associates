@@ -40,16 +40,24 @@ export const Projects: React.FC<ProjectsProps> = ({
     return projects.filter((proj) => {
       let matchesCategory = true;
       if (activeFilter === 'commercial') {
-        matchesCategory = proj.projectType === 'Commercial Building';
+        matchesCategory =
+          proj.projectType === 'Commercial Building' ||
+          proj.projectType === 'Commercial Construction';
       } else if (activeFilter === 'residential') {
         matchesCategory =
           proj.projectType === 'Residential Building' ||
           proj.projectType === 'Apartment Building' ||
-          proj.projectType === 'Villa Project';
+          proj.projectType === 'Villa Project' ||
+          proj.projectType === 'Residential Construction';
       } else if (activeFilter === 'construction') {
-        matchesCategory = proj.category === 'construction';
+        matchesCategory =
+          proj.category === 'construction' ||
+          proj.projectType === 'Engineering' ||
+          proj.projectType === '3D Design' ||
+          proj.projectType === 'Other Projects';
       } else if (activeFilter === 'survey') {
-        matchesCategory = proj.category === 'survey';
+        matchesCategory =
+          proj.category === 'survey' || proj.projectType === 'Land Survey';
       }
 
       const matchesStatus = statusFilter === 'all' || proj.status === statusFilter;
@@ -265,6 +273,15 @@ export const Projects: React.FC<ProjectsProps> = ({
                   ) : project.totalArea ? (
                     <span className="font-numeric text-[#4A4D46] text-[11px]">
                       Built-up: <strong className="text-[#292B27] font-bold">{project.totalArea}</strong>
+                      {project.completionDate && (
+                        <>
+                          {' '}· <span className="text-[#595B53]">{project.completionDate}</span>
+                        </>
+                      )}
+                    </span>
+                  ) : project.completionDate ? (
+                    <span className="font-numeric text-[#4A4D46] text-[11px]">
+                      Completion: <strong className="text-[#292B27] font-bold">{project.completionDate}</strong>
                     </span>
                   ) : (
                     <span className="ks-card__note">

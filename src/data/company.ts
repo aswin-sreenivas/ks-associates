@@ -120,10 +120,18 @@ export interface ProjectItem {
     | 'Residential Building'
     | 'Villa Project'
     | 'Structural Works'
-    | 'Road Survey & Works';
+    | 'Road Survey & Works'
+    | 'Residential Construction'
+    | 'Commercial Construction'
+    | 'Engineering'
+    | 'Land Survey'
+    | '3D Design'
+    | 'Other Projects';
   category: 'construction' | 'survey';
   status: 'Ongoing' | 'Upcoming' | 'Completed' | 'Proposed';
   location: string;
+  completionDate?: string;
+  createdAt?: number;
   client: {
     name: string;
     contactPerson?: string;
@@ -133,6 +141,7 @@ export interface ProjectItem {
   verified: boolean;
   hasBlueprintPlaceholder?: boolean;
   image: string;
+  galleryImages?: string[];
   thumbnailWebp?: string;
   cadDrawing?: string;
   drawings?: ProjectDrawingItem[];

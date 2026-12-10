@@ -123,11 +123,17 @@ async function main() {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
 
+    let expectExpected401Count = 0;
+
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
         // Ignore intentional 404 resource log while testing nonexistent-route-check
         if (page.url().includes('/nonexistent-route-check/') && text.includes('404')) {
+          return;
+        }
+        if (expectExpected401Count > 0 && page.url().includes('/admin/login') && text.includes('401')) {
+          expectExpected401Count -= 1;
           return;
         }
         report.consoleErrors.push({ url: page.url(), text });
@@ -627,7 +633,7 @@ async function main() {
       passed: enquiryModalOpen && enquiryModalClosed,
     });
 
-    // 3i. Hidden Admin access, Auth Gate, Relogin & CMS Create/Verify/Delete E2E flow
+    // 3i. Hidden Admin access (/admin/login), wrong password rejection, Relogin & Full CMS CRUD + Multi-Image Upload E2E flow
     await gotoPage('/');
     await page.getByRole('button', { name: 'Administrator Portal Login' }).click();
     await page.getByRole('heading', { name: /Admin Login/i }).waitFor({ state: 'visible', timeout: 5000 });
@@ -657,9 +663,17 @@ async function main() {
     await page.getByRole('heading', { name: /Content & Project Manager/i }).waitFor({ state: 'visible', timeout: 5000 });
     const managerLoaded = await page.getByRole('heading', { name: /Content & Project Manager/i }).isVisible();
 
-    // Sign out & sign back in
-    await page.getByRole('button', { name: 'Sign Out' }).click();
+    // Sign out, verify wrong password rejection, then sign back in
+    await page.getByRole('button', { name: 'Sign Out' }).first().click();
     await page.getByRole('heading', { name: /Administrator Sign-In/i }).waitFor({ state: 'visible', timeout: 5000 });
+    expectExpected401Count = 1;
+    await page.locator('input[name="username"]').fill(qaUser);
+    await page.locator('input[name="password"]').fill('WrongPassword999!');
+    await page.locator('form button[type="submit"]').click();
+    await page.getByRole('alert').waitFor({ state: 'visible', timeout: 5000 });
+    expectExpected401Count = 0;
+    const invalidLoginRejected = await page.getByRole('alert').isVisible();
+
     await page.locator('input[name="username"]').fill(qaUser);
     await page.locator('input[name="password"]').fill(qaPass);
     await page.locator('form button[type="submit"]').click();
@@ -671,25 +685,95 @@ async function main() {
     await page.getByRole('heading', { name: /Content & Project Manager/i }).waitFor({ state: 'visible', timeout: 5000 });
     const sessionPersistedOnReload = await page.getByRole('heading', { name: /Content & Project Manager/i }).isVisible();
 
-    // E2E CMS CRUD: create a temporary project, confirm live on /projects/, then remove
-    await page.getByRole('button', { name: 'Add Project' }).click();
+    // Verify real permanent image upload endpoint (/api/upload -> /api/uploads/...) works in authenticated session
+    const tinyPngBase64 =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const uploadResult = await page.evaluate(async (pngData) => {
+      const r = await fetch('/api/upload', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: 'qa-elevation.png',
+          contentType: 'image/png',
+          dataBase64: pngData,
+        }),
+      });
+      return { status: r.status, json: await r.json() };
+    }, tinyPngBase64);
+    const permanentUploadOk =
+      uploadResult.status === 200 &&
+      typeof uploadResult.json?.url === 'string' &&
+      uploadResult.json.url.startsWith('/api/uploads/');
+
+    const unauthUploadRes = await fetch(`${baseUrl}/api/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: 'unauth.png',
+        contentType: 'image/png',
+        dataBase64: tinyPngBase64,
+      }),
+    });
+    const unauthUploadBlocked = unauthUploadRes.status === 401;
+
+    // E2E CMS CRUD: create a project with completion date + extra gallery photo, preview, publish, verify live, edit, then confirm delete
+    await page.getByRole('button', { name: 'Add New Project' }).first().click();
     await page.locator('input[placeholder*="Commercial Complex"]').fill('QA Verification Villa Feroke');
+    await page.locator('input[placeholder*="August 2026"]').fill('December 2026');
     await page.locator('input[placeholder*="Royal Group"]').fill('QA Client Group');
     await page.locator('input[placeholder*="Commercial Retail"]').fill('Residential');
     await page.locator('textarea[placeholder*="Describe structural work"]').fill('QA test structural frame and survey validation project.');
+    if (permanentUploadOk) {
+      await page.locator('input[placeholder*="attach without re-uploading"]').fill(uploadResult.json.url);
+      await page.getByRole('button', { name: 'Attach URL' }).click();
+    }
+    await page.getByRole('button', { name: 'Preview Before Publishing' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 5000 });
+    const prePublishPreviewWorks = await page.getByRole('dialog').isVisible();
+    await page.getByRole('button', { name: 'Close project modal' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
+
     await page.getByRole('button', { name: 'Publish New Project' }).click();
     await page.getByText('QA Verification Villa Feroke').first().waitFor({ state: 'visible', timeout: 5000 });
 
+    // Edit newly created project
+    const createdArticle = page.locator('article').filter({ hasText: 'QA Verification Villa Feroke' }).first();
+    await createdArticle.getByRole('button', { name: 'Edit' }).click();
+    await page.locator('input[placeholder*="Commercial Complex"]').fill('QA Verification Villa Edited');
+    await page.getByRole('button', { name: 'Save Project Changes' }).click();
+    await page.getByText('QA Verification Villa Edited').first().waitFor({ state: 'visible', timeout: 5000 });
+
+    // Publish a gallery photo and verify it survives after project deletion
+    await page.getByRole('button', { name: 'Gallery Management' }).click();
+    await page.getByRole('button', { name: 'Add by URL / Single' }).click();
+    await page.locator('input[placeholder*="Feroke Commercial Slab Pouring"]').fill('QA Shared Site Photo');
+    await page.locator('textarea[placeholder*="architectural plate"]').fill('Shared engineering plate that must survive project deletion.');
+    await page.getByRole('button', { name: 'Publish Photo to Gallery' }).click();
+    await page.getByText('QA Shared Site Photo').first().waitFor({ state: 'visible', timeout: 5000 });
+
     await page.getByRole('button', { name: 'View Live Site' }).click();
     await page.waitForTimeout(300);
-    const liveProjectVisible = await page.getByText('QA Verification Villa Feroke').first().isVisible();
+    const liveProjectVisible = await page.getByText('QA Verification Villa Edited').first().isVisible();
 
     await page.keyboard.press('Control+Shift+A');
     await page.getByRole('heading', { name: /Content & Project Manager/i }).waitFor({ state: 'visible', timeout: 5000 });
-    const qaArticle = page.locator('article').filter({ hasText: 'QA Verification Villa Feroke' }).first();
+    await page.getByRole('button', { name: 'Manage Projects' }).click();
+    const qaArticle = page.locator('article').filter({ hasText: 'QA Verification Villa Edited' }).first();
     await qaArticle.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByRole('button', { name: 'Confirm Delete' }).click();
     await page.getByText('Project entry removed from live CMS records.').waitFor({ state: 'visible', timeout: 5000 });
-    const cmsCrudVerified = liveProjectVisible;
+
+    await page.getByRole('button', { name: 'Gallery Management' }).click();
+    const sharedGalleryIntactAfterProjectDelete = await page.getByText('QA Shared Site Photo').first().isVisible();
+    const galleryCard = page.locator('article').filter({ hasText: 'QA Shared Site Photo' }).first();
+    await galleryCard.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByRole('button', { name: 'Confirm Delete' }).click();
+    await page.getByText('Gallery photo removed.').waitFor({ state: 'visible', timeout: 5000 });
+
+    const cmsCrudVerified = liveProjectVisible && sharedGalleryIntactAfterProjectDelete;
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.waitForTimeout(100);
@@ -703,15 +787,20 @@ async function main() {
     const shortcutNavigatedToAdmin = page.url().includes('/admin');
 
     recordCheck(report.interactions, {
-      name: 'Hidden Admin Auth, CMS CRUD & Access Gate',
+      name: 'Hidden Admin Auth, CMS CRUD, Multi-Image & Gallery E2E',
       adminUrlMatched,
       usernameInputVisible,
       passwordInputVisible,
       googleSignInRemoved: googleSignInCount === 0,
       managerLoaded,
+      invalidLoginRejected,
       passwordReloginSucceeded,
       sessionPersistedOnReload,
+      permanentUploadOk,
+      unauthUploadBlocked,
+      prePublishPreviewWorks,
       cmsCrudVerified,
+      sharedGalleryIntactAfterProjectDelete,
       robotsMeta,
       adminDesktopOverflow,
       adminMobileOverflow,
@@ -722,9 +811,14 @@ async function main() {
         passwordInputVisible &&
         googleSignInCount === 0 &&
         managerLoaded &&
+        invalidLoginRejected &&
         passwordReloginSucceeded &&
         sessionPersistedOnReload &&
+        permanentUploadOk &&
+        unauthUploadBlocked &&
+        prePublishPreviewWorks &&
         cmsCrudVerified &&
+        sharedGalleryIntactAfterProjectDelete &&
         robotsMeta === 'noindex, nofollow' &&
         !adminDesktopOverflow &&
         !adminMobileOverflow &&

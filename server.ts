@@ -1,7 +1,7 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * K S Associates – Express Backend, Password Auth & SQLite CMS Server
+ * K S Associates – Express Backend, Vercel Blob Persistence, Auth & CMS Server
  */
 
 import 'dotenv/config';
@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
+import { get as blobGet, put as blobPut } from '@vercel/blob';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -20,6 +21,10 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 15;
 const ADMIN_COOKIE_NAME = 'ks_admin_session';
+const BLOB_STATE_PATHNAME = 'ks-associates/cms-state.json';
+const BLOB_SYNC_TTL_MS = 2000;
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+const MAX_GALLERY_IMAGES_PER_PROJECT = 16;
 
 const VALID_PROJECT_TYPES = new Set([
   'Commercial Building',
@@ -28,6 +33,12 @@ const VALID_PROJECT_TYPES = new Set([
   'Villa Project',
   'Structural Works',
   'Road Survey & Works',
+  'Residential Construction',
+  'Commercial Construction',
+  'Engineering',
+  'Land Survey',
+  '3D Design',
+  'Other Projects',
 ]);
 const VALID_PROJECT_CATEGORIES = new Set(['construction', 'survey']);
 const VALID_PROJECT_STATUSES = new Set(['Ongoing', 'Upcoming', 'Completed', 'Proposed']);
@@ -36,6 +47,7 @@ const VALID_GALLERY_CATEGORIES = new Set(['elevations', 'plans', 'fieldwork']);
 const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const USERNAME_PATTERN = /^[a-zA-Z0-9._@-]{3,64}$/;
 const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(?:webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_LOCAL_UPLOAD_NAME_PATTERN = /^[a-zA-Z0-9._-]{4,140}$/;
 
 interface CredentialRow {
   username: string;
@@ -59,6 +71,15 @@ interface AuthenticatedRequest extends Request {
   };
   adminTokenId?: string;
   adminTokenExp?: number;
+}
+
+interface CmsBlobSnapshot {
+  version: number;
+  updatedAt: number;
+  projects: Array<Record<string, unknown>>;
+  awards: Array<Record<string, unknown>>;
+  gallery: Array<Record<string, unknown>>;
+  deleted: Array<{ collection: string; id: string; deletedBy: string; deletedAt: number }>;
 }
 
 function sha256Hex(value: string): string {
@@ -150,6 +171,10 @@ function sanitizeSlugId(raw: unknown, prefix: string): string {
 
 function isSafeLocalAssetPath(value: string): boolean {
   if (value.includes('..') || /\s/.test(value)) return false;
+  if (value.startsWith('/api/uploads/')) {
+    const filename = value.slice('/api/uploads/'.length);
+    return SAFE_LOCAL_UPLOAD_NAME_PATTERN.test(filename);
+  }
   return (
     value.startsWith('/assets/') ||
     value.startsWith('/src/assets/') ||
@@ -158,7 +183,7 @@ function isSafeLocalAssetPath(value: string): boolean {
 }
 
 function isValidImageSource(value: string): boolean {
-  if (!value || value.length > 250000) return false;
+  if (!value || value.length > 450000) return false;
   if (SAFE_DATA_IMAGE_PATTERN.test(value)) return true;
   if (isSafeLocalAssetPath(value)) {
     return true;
@@ -183,6 +208,62 @@ function isValidOptionalPdfUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function normalizeGalleryImagesInput(raw: unknown): string[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        list = parsed;
+      }
+    } catch {
+      list = [];
+    }
+  }
+
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const entry of list) {
+    if (typeof entry !== 'string') continue;
+    const trimmed = entry.trim();
+    if (!trimmed || seen.has(trimmed) || !isValidImageSource(trimmed)) continue;
+    seen.add(trimmed);
+    valid.push(trimmed);
+    if (valid.length >= MAX_GALLERY_IMAGES_PER_PROJECT) break;
+  }
+  return valid;
+}
+
+function detectImageFormatFromBuffer(
+  buf: Buffer
+): { ext: 'png' | 'jpg' | 'webp'; mime: 'image/png' | 'image/jpeg' | 'image/webp' } | null {
+  if (buf.length < 12) return null;
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return { ext: 'png', mime: 'image/png' };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: 'jpg', mime: 'image/jpeg' };
+  }
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: 'webp', mime: 'image/webp' };
+  }
+  return null;
 }
 
 interface JsonStoreState {
@@ -272,6 +353,9 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
           return undefined;
         },
         all: () => {
+          if (normalized.includes('PRAGMA table_info(cms_projects)')) {
+            return [{ name: 'completionDate' }, { name: 'galleryImages' }];
+          }
           if (normalized.includes('FROM cms_projects ORDER BY updatedAt DESC')) {
             return [...state.cms_projects]
               .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
@@ -293,6 +377,26 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
           return [];
         },
         run: (...params: unknown[]) => {
+          if (normalized === 'DELETE FROM cms_projects') {
+            state.cms_projects = [];
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized === 'DELETE FROM cms_awards') {
+            state.cms_awards = [];
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized === 'DELETE FROM cms_gallery') {
+            state.cms_gallery = [];
+            persistState();
+            return { changes: 1 };
+          }
+          if (normalized === 'DELETE FROM cms_deleted') {
+            state.cms_deleted = [];
+            persistState();
+            return { changes: 1 };
+          }
           if (normalized.startsWith("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('session_secret'")) {
             if (!state.app_settings.some((r) => r.key === 'session_secret')) {
               state.app_settings.push({ key: 'session_secret', value: String(params[0] || '') });
@@ -334,7 +438,9 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
               clientName,
               clientSector,
               totalArea,
+              completionDate,
               image,
+              galleryImages,
               description,
               verified,
               updatedBy,
@@ -352,7 +458,9 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
                 clientName,
                 clientSector,
                 totalArea,
+                completionDate,
                 image,
+                galleryImages,
                 description,
                 verified,
                 updatedBy,
@@ -373,7 +481,9 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
               clientName,
               clientSector,
               totalArea,
+              completionDate,
               image,
+              galleryImages,
               description,
               verified,
               createdBy,
@@ -392,7 +502,9 @@ function createJsonFallbackDatabase(dbFilePath: string): DatabaseSync {
               clientName,
               clientSector,
               totalArea,
+              completionDate,
               image,
+              galleryImages,
               description,
               verified,
               createdBy,
@@ -637,7 +749,9 @@ async function initDatabase(dbFilePath: string): Promise<DatabaseSync> {
       clientName TEXT NOT NULL,
       clientSector TEXT NOT NULL,
       totalArea TEXT NOT NULL,
+      completionDate TEXT NOT NULL DEFAULT '',
       image TEXT NOT NULL,
+      galleryImages TEXT NOT NULL DEFAULT '[]',
       description TEXT NOT NULL,
       verified INTEGER NOT NULL DEFAULT 1,
       createdBy TEXT NOT NULL,
@@ -696,6 +810,16 @@ async function initDatabase(dbFilePath: string): Promise<DatabaseSync> {
       value TEXT NOT NULL
     );
   `);
+
+    const projCols = db.prepare('PRAGMA table_info(cms_projects)').all() as Array<{ name: string }>;
+    const colSet = new Set(projCols.map((c) => c.name));
+    if (!colSet.has('completionDate')) {
+      db.exec("ALTER TABLE cms_projects ADD COLUMN completionDate TEXT NOT NULL DEFAULT ''");
+    }
+    if (!colSet.has('galleryImages')) {
+      db.exec("ALTER TABLE cms_projects ADD COLUMN galleryImages TEXT NOT NULL DEFAULT '[]'");
+    }
+
     return db;
   } catch (err) {
     const tmpFallback = path.join(os.tmpdir(), 'ks-associates', 'cms.db');
@@ -741,6 +865,7 @@ function resolveTokenSigningKey(db: DatabaseSync): string {
 export interface CreateServerOptions {
   dbPath?: string;
   forceStatic?: boolean;
+  disableBlobStore?: boolean;
 }
 
 export async function createServerApp(options: CreateServerOptions = {}) {
@@ -749,8 +874,246 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     ? path.join(os.tmpdir(), 'ks-associates', 'cms.db')
     : path.resolve(process.cwd(), 'data', 'cms.db');
   const dbFilePath = options.dbPath || process.env.CMS_DB_PATH || defaultDbPath;
+  const uploadsDir = path.resolve(path.dirname(dbFilePath), 'uploads');
+  const blobToken = options.disableBlobStore
+    ? ''
+    : (process.env.BLOB_READ_WRITE_TOKEN || '').trim();
+  const hasBlobStore = Boolean(blobToken);
+
   const db = await initDatabase(dbFilePath);
   const tokenSigningKey = resolveTokenSigningKey(db);
+
+  let lastBlobSyncAt = 0;
+
+  const readSnapshotFromDb = (): CmsBlobSnapshot => {
+    const projects = db.prepare('SELECT * FROM cms_projects ORDER BY updatedAt DESC LIMIT 100').all() as Array<Record<string, unknown>>;
+    const awards = db.prepare('SELECT * FROM cms_awards ORDER BY updatedAt DESC LIMIT 100').all() as Array<Record<string, unknown>>;
+    const gallery = db.prepare('SELECT * FROM cms_gallery ORDER BY updatedAt DESC LIMIT 100').all() as Array<Record<string, unknown>>;
+    const deleted = db.prepare('SELECT collection, id, deletedBy, deletedAt FROM cms_deleted').all() as Array<{
+      collection: string;
+      id: string;
+      deletedBy: string;
+      deletedAt: number;
+    }>;
+    return {
+      version: 1,
+      updatedAt: Date.now(),
+      projects,
+      awards,
+      gallery,
+      deleted,
+    };
+  };
+
+  const applySnapshotToDb = (snapshot: CmsBlobSnapshot) => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM cms_projects').run();
+      for (const p of snapshot.projects) {
+        db.prepare(
+          `INSERT INTO cms_projects (
+            id, title, projectType, category, status, location, clientName, clientSector,
+            totalArea, completionDate, image, galleryImages, description, verified, createdBy, updatedBy, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          String(p.id ?? ''),
+          String(p.title ?? ''),
+          String(p.projectType ?? ''),
+          String(p.category ?? 'construction'),
+          String(p.status ?? 'Ongoing'),
+          String(p.location ?? ''),
+          String(p.clientName ?? ''),
+          String(p.clientSector ?? ''),
+          String(p.totalArea ?? ''),
+          String(p.completionDate ?? ''),
+          String(p.image ?? ''),
+          typeof p.galleryImages === 'string'
+            ? p.galleryImages
+            : JSON.stringify(normalizeGalleryImagesInput(p.galleryImages)),
+          String(p.description ?? ''),
+          p.verified ? 1 : 0,
+          String(p.createdBy || 'admin'),
+          String(p.updatedBy || 'admin'),
+          Number(p.createdAt || Date.now()),
+          Number(p.updatedAt || Date.now())
+        );
+      }
+
+      db.prepare('DELETE FROM cms_awards').run();
+      for (const a of snapshot.awards) {
+        db.prepare(
+          `INSERT INTO cms_awards (
+            id, category, referenceCode, title, issuer, issuerNote, recipient, date,
+            location, domain, image, pdfUrl, summary, quote, showInScroll,
+            createdBy, updatedBy, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          String(a.id ?? ''),
+          String(a.category ?? 'certificate'),
+          String(a.referenceCode ?? ''),
+          String(a.title ?? ''),
+          String(a.issuer ?? ''),
+          String(a.issuerNote ?? ''),
+          String(a.recipient ?? 'K S Associates'),
+          String(a.date ?? ''),
+          String(a.location ?? ''),
+          String(a.domain ?? ''),
+          String(a.image ?? ''),
+          String(a.pdfUrl ?? ''),
+          String(a.summary ?? ''),
+          String(a.quote ?? ''),
+          a.showInScroll ? 1 : 0,
+          String(a.createdBy || 'admin'),
+          String(a.updatedBy || 'admin'),
+          Number(a.createdAt || Date.now()),
+          Number(a.updatedAt || Date.now())
+        );
+      }
+
+      db.prepare('DELETE FROM cms_gallery').run();
+      for (const g of snapshot.gallery) {
+        db.prepare(
+          `INSERT INTO cms_gallery (
+            id, title, category, categoryLabel, location, caption, image,
+            linkedProjectId, createdBy, updatedBy, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          String(g.id ?? ''),
+          String(g.title ?? ''),
+          String(g.category ?? 'fieldwork'),
+          String(g.categoryLabel ?? ''),
+          String(g.location ?? ''),
+          String(g.caption ?? ''),
+          String(g.image ?? ''),
+          String(g.linkedProjectId ?? ''),
+          String(g.createdBy || 'admin'),
+          String(g.updatedBy || 'admin'),
+          Number(g.createdAt || Date.now()),
+          Number(g.updatedAt || Date.now())
+        );
+      }
+
+      db.prepare('DELETE FROM cms_deleted').run();
+      for (const d of snapshot.deleted) {
+        db.prepare(
+          'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
+        ).run(
+          String(d.collection ?? ''),
+          String(d.id ?? ''),
+          String(d.deletedBy || 'admin'),
+          Number(d.deletedAt || Date.now())
+        );
+      }
+
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback errors
+      }
+      throw err;
+    }
+  };
+
+  let blobFlushQueue: Promise<void> = Promise.resolve();
+
+  const hydrateFromBlobStore = async (force = false): Promise<void> => {
+    if (!hasBlobStore) return;
+    const now = Date.now();
+    if (!force && lastBlobSyncAt > 0 && now - lastBlobSyncAt < BLOB_SYNC_TTL_MS) {
+      return;
+    }
+    try {
+      const result = await blobGet(BLOB_STATE_PATHNAME, {
+        access: 'public',
+        token: blobToken,
+        useCache: false,
+      });
+      if (!result || result.statusCode !== 200 || !result.stream) {
+        lastBlobSyncAt = now;
+        return;
+      }
+      const rawText = await new Response(result.stream).text();
+      if (!rawText.trim()) {
+        lastBlobSyncAt = now;
+        return;
+      }
+      const parsed = JSON.parse(rawText) as Partial<CmsBlobSnapshot>;
+      if (parsed && typeof parsed === 'object') {
+        applySnapshotToDb({
+          version: Number(parsed.version || 1),
+          updatedAt: Number(parsed.updatedAt || now),
+          projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+          awards: Array.isArray(parsed.awards) ? parsed.awards : [],
+          gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
+          deleted: Array.isArray(parsed.deleted) ? parsed.deleted : [],
+        });
+      }
+      lastBlobSyncAt = Date.now();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (!/not\s*found/i.test(message)) {
+        console.warn('Vercel Blob state read notice:', message);
+      }
+      lastBlobSyncAt = now;
+    }
+  };
+
+  const flushToBlobStore = async (): Promise<void> => {
+    if (!hasBlobStore) return;
+    blobFlushQueue = blobFlushQueue.catch(() => {}).then(async () => {
+      const snapshot = readSnapshotFromDb();
+      await blobPut(BLOB_STATE_PATHNAME, JSON.stringify(snapshot), {
+        access: 'public',
+        token: blobToken,
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        contentType: 'application/json',
+        cacheControlMaxAge: 60,
+      });
+      lastBlobSyncAt = Date.now();
+    });
+    return blobFlushQueue;
+  };
+
+  const formatProjectRow = (row: Record<string, unknown>) => ({
+    ...row,
+    completionDate: typeof row.completionDate === 'string' ? row.completionDate : '',
+    galleryImages: normalizeGalleryImagesInput(row.galleryImages),
+    verified: Boolean(row.verified),
+  });
+
+  const buildCmsResponsePayload = () => {
+    const projects = db
+      .prepare('SELECT * FROM cms_projects ORDER BY updatedAt DESC LIMIT 100')
+      .all()
+      .map((row) => formatProjectRow(row as Record<string, unknown>));
+
+    const awards = db
+      .prepare('SELECT * FROM cms_awards ORDER BY updatedAt DESC LIMIT 100')
+      .all()
+      .map((row) => ({
+        ...row,
+        showInScroll: Boolean((row as { showInScroll?: number }).showInScroll),
+      }));
+
+    const gallery = db
+      .prepare('SELECT * FROM cms_gallery ORDER BY updatedAt DESC LIMIT 100')
+      .all();
+
+    const deletedRows = db
+      .prepare('SELECT collection, id FROM cms_deleted')
+      .all() as Array<{ collection: string; id: string }>;
+
+    const deleted = {
+      projects: deletedRows.filter((r) => r.collection === 'projects').map((r) => r.id),
+      awards: deletedRows.filter((r) => r.collection === 'awards').map((r) => r.id),
+      gallery: deletedRows.filter((r) => r.collection === 'gallery').map((r) => r.id),
+    };
+
+    return { projects, awards, gallery, deleted };
+  };
 
   const app = express();
   app.disable('x-powered-by');
@@ -831,11 +1194,13 @@ export async function createServerApp(options: CreateServerOptions = {}) {
 
     next();
   });
-  app.use('/api', (_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
+  app.use('/api', (req, res, next) => {
+    if (!req.path.startsWith('/uploads/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     next();
   });
-  app.use(express.json({ limit: '512kb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   const revokedTokens = new Map<string, number>();
   const failedAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -954,9 +1319,23 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     });
   };
 
-  const parseBearerSession = (req: Request) => {
+  const isSameOriginCookieMutation = (req: Request): boolean => {
+    const originHeader = req.header('origin');
+    if (!originHeader) return true;
+    const expectedHost = (req.header('x-forwarded-host') || req.header('host') || '').toLowerCase();
+    if (!expectedHost) return true;
+    try {
+      const parsedOrigin = new URL(originHeader);
+      return parsedOrigin.host.toLowerCase() === expectedHost;
+    } catch {
+      return false;
+    }
+  };
+
+  const parseBearerSession = (req: Request): { payload: TokenPayload; viaBearer: boolean } | null => {
     const authHeader = req.header('authorization') || '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    const viaBearer = Boolean(match);
     const token = match ? match[1] : extractCookieToken(req);
     if (!token) return null;
     const payload = verifySignedToken(token, tokenSigningKey);
@@ -968,7 +1347,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     if (payload.mode !== source.mode || !safeCompareStrings(payload.fp, source.fp)) {
       return null;
     }
-    return payload;
+    return { payload, viaBearer };
   };
 
   const requireAdminAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
@@ -977,12 +1356,20 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       res.status(401).json({ error: 'Administrator sign-in is required.' });
       return;
     }
+    if (
+      !session.viaBearer &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase()) &&
+      !isSameOriginCookieMutation(req)
+    ) {
+      res.status(403).json({ error: 'Cross-origin request blocked.' });
+      return;
+    }
     req.adminUser = {
-      username: session.sub,
-      mode: session.mode,
+      username: session.payload.sub,
+      mode: session.payload.mode,
     };
-    req.adminTokenId = session.jti;
-    req.adminTokenExp = session.exp;
+    req.adminTokenId = session.payload.jti;
+    req.adminTokenExp = session.payload.exp;
     next();
   };
 
@@ -995,8 +1382,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       authMode: source.mode,
       needsSetup: source.mode === 'setup',
       authenticated: Boolean(session),
-      username: session ? session.sub : null,
-      ephemeralStorage: Boolean(isVercel && !process.env.CMS_DB_PATH),
+      username: session ? session.payload.sub : null,
+      ephemeralStorage: Boolean(isVercel && !process.env.CMS_DB_PATH && !hasBlobStore),
+      blobStorageEnabled: hasBlobStore,
     });
   });
 
@@ -1155,55 +1543,179 @@ export async function createServerApp(options: CreateServerOptions = {}) {
   app.post('/api/admin/logout', (req: AuthenticatedRequest, res) => {
     const session = parseBearerSession(req);
     if (session) {
-      revokedTokens.set(session.jti, session.exp);
+      revokedTokens.set(session.payload.jti, session.payload.exp);
     }
     clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 
+  // ==================== MEDIA UPLOAD & LOCAL SERVE ====================
+
+  const storeUploadedImage = async (rawItem: {
+    fileName?: unknown;
+    dataBase64?: unknown;
+  }): Promise<{ url: string; contentType: string; size: number; storage: 'vercel-blob' | 'local-disk' }> => {
+    const dataBase64Raw = typeof rawItem.dataBase64 === 'string' ? rawItem.dataBase64.trim() : '';
+    const strippedBase64 = dataBase64Raw.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+    if (!strippedBase64) {
+      throw new Error('Missing image data.');
+    }
+
+    const buffer = Buffer.from(strippedBase64, 'base64');
+    if (buffer.length < 16) {
+      throw new Error('Selected file is too small or empty.');
+    }
+    if (buffer.length > MAX_UPLOAD_BYTES) {
+      throw new Error('Image exceeds the 3MB optimized upload limit.');
+    }
+
+    const detected = detectImageFormatFromBuffer(buffer);
+    if (!detected) {
+      throw new Error('Unsupported file format. Please upload JPG, PNG, or WebP images.');
+    }
+
+    const rawName = typeof rawItem.fileName === 'string' ? path.parse(rawItem.fileName).name : 'ks-photo';
+    const safeStem =
+      rawName
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48) || 'ks-photo';
+    const uniqueFileName = `${safeStem}-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}.${detected.ext}`;
+
+    if (hasBlobStore) {
+      const result = await blobPut(`ks-associates/media/${uniqueFileName}`, buffer, {
+        access: 'public',
+        token: blobToken,
+        contentType: detected.mime,
+        addRandomSuffix: false,
+      });
+      return {
+        url: result.url,
+        contentType: detected.mime,
+        size: buffer.length,
+        storage: 'vercel-blob',
+      };
+    }
+
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const targetPath = path.resolve(uploadsDir, uniqueFileName);
+    if (!targetPath.startsWith(uploadsDir + path.sep)) {
+      throw new Error('Invalid upload target path.');
+    }
+    fs.writeFileSync(targetPath, buffer);
+
+    return {
+      url: `/api/uploads/${uniqueFileName}`,
+      contentType: detected.mime,
+      size: buffer.length,
+      storage: 'local-disk',
+    };
+  };
+
+  app.post('/api/upload', requireAdminAuth, async (req: AuthenticatedRequest, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      if (Array.isArray(body.files)) {
+        if (body.files.length === 0 || body.files.length > 10) {
+          res.status(400).json({ error: 'Upload between 1 and 10 images per batch.' });
+          return;
+        }
+        const results = [];
+        for (const item of body.files) {
+          if (!item || typeof item !== 'object') {
+            res.status(400).json({ error: 'Invalid upload file item.' });
+            return;
+          }
+          results.push(await storeUploadedImage(item as { fileName?: unknown; dataBase64?: unknown }));
+        }
+        res.json({ ok: true, files: results });
+        return;
+      }
+
+      const uploaded = await storeUploadedImage(body as { fileName?: unknown; dataBase64?: unknown });
+      res.json({ ok: true, ...uploaded });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to upload image.';
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.get('/api/uploads/:filename', (req, res) => {
+    const rawName = Array.isArray(req.params.filename)
+      ? req.params.filename[0] || ''
+      : req.params.filename || '';
+    if (!SAFE_LOCAL_UPLOAD_NAME_PATTERN.test(rawName)) {
+      res.status(404).json({ error: 'Media file not found.' });
+      return;
+    }
+
+    const resolvedPath = path.resolve(uploadsDir, rawName);
+    if (!resolvedPath.startsWith(uploadsDir + path.sep) || !fs.existsSync(resolvedPath)) {
+      res.status(404).json({ error: 'Media file not found.' });
+      return;
+    }
+
+    const ext = path.extname(rawName).toLowerCase();
+    const mime =
+      ext === '.webp'
+        ? 'image/webp'
+        : ext === '.png'
+          ? 'image/png'
+          : ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : 'application/octet-stream';
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(resolvedPath);
+  });
+
   // ==================== PUBLIC & ADMIN CMS ENDPOINTS ====================
 
-  app.get('/api/cms', (_req, res) => {
+  app.get('/api/cms', async (_req, res) => {
     try {
-      const projects = db
-        .prepare('SELECT * FROM cms_projects ORDER BY updatedAt DESC LIMIT 100')
-        .all()
-        .map((row) => ({
-          ...row,
-          verified: Boolean((row as { verified?: number }).verified),
-        }));
-
-      const awards = db
-        .prepare('SELECT * FROM cms_awards ORDER BY updatedAt DESC LIMIT 100')
-        .all()
-        .map((row) => ({
-          ...row,
-          showInScroll: Boolean((row as { showInScroll?: number }).showInScroll),
-        }));
-
-      const gallery = db
-        .prepare('SELECT * FROM cms_gallery ORDER BY updatedAt DESC LIMIT 100')
-        .all();
-
-      const deletedRows = db
-        .prepare('SELECT collection, id FROM cms_deleted')
-        .all() as Array<{ collection: string; id: string }>;
-
-      const deleted = {
-        projects: deletedRows.filter((r) => r.collection === 'projects').map((r) => r.id),
-        awards: deletedRows.filter((r) => r.collection === 'awards').map((r) => r.id),
-        gallery: deletedRows.filter((r) => r.collection === 'gallery').map((r) => r.id),
-      };
-
-      res.json({ projects, awards, gallery, deleted });
+      await hydrateFromBlobStore(false);
+      res.json(buildCmsResponsePayload());
     } catch {
       res.status(500).json({ error: 'Unable to load website CMS records.' });
     }
   });
 
-  app.post('/api/cms/projects', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  app.get('/api/projects', async (_req, res) => {
+    try {
+      await hydrateFromBlobStore(false);
+      const payload = buildCmsResponsePayload();
+      res.json({
+        projects: payload.projects,
+        deletedIds: payload.deleted.projects,
+      });
+    } catch {
+      res.status(500).json({ error: 'Unable to load project records.' });
+    }
+  });
+
+  app.get('/api/gallery', async (_req, res) => {
+    try {
+      await hydrateFromBlobStore(false);
+      const payload = buildCmsResponsePayload();
+      res.json({
+        gallery: payload.gallery,
+        deletedIds: payload.deleted.gallery,
+      });
+    } catch {
+      res.status(500).json({ error: 'Unable to load gallery records.' });
+    }
+  });
+
+  const handleSaveProject = async (req: AuthenticatedRequest, res: Response, forcedId?: string) => {
+    await hydrateFromBlobStore(true);
+
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const docId = body.id ? sanitizeSlugId(body.id, 'proj') : sanitizeSlugId(body.title, 'proj');
+    const docId = forcedId
+      ? sanitizeSlugId(forcedId, 'proj')
+      : body.id
+        ? sanitizeSlugId(body.id, 'proj')
+        : sanitizeSlugId(body.title, 'proj');
     const title = clipText(body.title, 140);
     const projectType = typeof body.projectType === 'string' ? body.projectType : '';
     const category = typeof body.category === 'string' ? body.category : '';
@@ -1212,7 +1724,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     const clientName = clipText(body.clientName, 140);
     const clientSector = clipText(body.clientSector, 100);
     const totalArea = clipText(body.totalArea ?? '', 80);
+    const completionDate = clipText(body.completionDate ?? '', 60);
     const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const galleryImages = normalizeGalleryImagesInput(body.galleryImages);
     const description = clipText(body.description, 1500);
     const verified = typeof body.verified === 'boolean' ? body.verified : true;
 
@@ -1225,7 +1739,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       return;
     }
     if (!VALID_PROJECT_TYPES.has(projectType)) {
-      res.status(400).json({ error: 'Invalid project type.' });
+      res.status(400).json({ error: 'Invalid project category/type.' });
       return;
     }
     if (!VALID_PROJECT_CATEGORIES.has(category)) {
@@ -1246,7 +1760,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
     if (!isValidImageSource(image)) {
       res.status(400).json({
-        error: 'Provide a valid cover image URL or compressed photo under 250KB.',
+        error: 'Provide a valid cover image URL or upload an image file.',
       });
       return;
     }
@@ -1261,7 +1775,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       db.prepare(
         `UPDATE cms_projects SET
           title = ?, projectType = ?, category = ?, status = ?, location = ?,
-          clientName = ?, clientSector = ?, totalArea = ?, image = ?, description = ?,
+          clientName = ?, clientSector = ?, totalArea = ?, completionDate = ?, image = ?, galleryImages = ?, description = ?,
           verified = ?, updatedBy = ?, updatedAt = ?
         WHERE id = ?`
       ).run(
@@ -1273,7 +1787,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         clientName,
         clientSector,
         totalArea,
+        completionDate,
         image,
+        JSON.stringify(galleryImages),
         description,
         verified ? 1 : 0,
         actor,
@@ -1284,8 +1800,8 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       db.prepare(
         `INSERT INTO cms_projects (
           id, title, projectType, category, status, location, clientName, clientSector,
-          totalArea, image, description, verified, createdBy, updatedBy, createdAt, updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          totalArea, completionDate, image, galleryImages, description, verified, createdBy, updatedBy, createdAt, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         docId,
         title,
@@ -1296,7 +1812,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         clientName,
         clientSector,
         totalArea,
+        completionDate,
         image,
+        JSON.stringify(galleryImages),
         description,
         verified ? 1 : 0,
         actor,
@@ -1307,10 +1825,27 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
 
     db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('projects', docId);
+    await flushToBlobStore();
     res.json({ ok: true, id: docId });
+  };
+
+  app.post('/api/cms/projects', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleSaveProject(req, res);
+  });
+  app.post('/api/projects', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleSaveProject(req, res);
+  });
+  app.put('/api/cms/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    void handleSaveProject(req, res, projectId);
+  });
+  app.put('/api/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    void handleSaveProject(req, res, projectId);
   });
 
-  app.patch('/api/cms/projects/:id/status', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  const handlePatchProjectStatus = async (req: AuthenticatedRequest, res: Response) => {
+    await hydrateFromBlobStore(true);
     const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(projectId) || projectId.length < 2 || projectId.length > 80) {
       res.status(400).json({ error: 'Invalid project identifier.' });
@@ -1341,6 +1876,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         'projects',
         projectId
       );
+      await flushToBlobStore();
       res.json({ ok: true, id: projectId });
       return;
     }
@@ -1358,7 +1894,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     const clientName = clipText(snapshot.clientName, 140);
     const clientSector = clipText(snapshot.clientSector, 100);
     const totalArea = clipText(snapshot.totalArea ?? '', 80);
+    const completionDate = clipText(snapshot.completionDate ?? '', 60);
     const image = typeof snapshot.image === 'string' ? snapshot.image.trim() : '';
+    const galleryImages = normalizeGalleryImagesInput(snapshot.galleryImages);
     const description = clipText(snapshot.description, 1500);
     const verified = typeof snapshot.verified === 'boolean' ? snapshot.verified : true;
 
@@ -1379,8 +1917,8 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     db.prepare(
       `INSERT INTO cms_projects (
         id, title, projectType, category, status, location, clientName, clientSector,
-        totalArea, image, description, verified, createdBy, updatedBy, createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        totalArea, completionDate, image, galleryImages, description, verified, createdBy, updatedBy, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       projectId,
       title,
@@ -1391,7 +1929,9 @@ export async function createServerApp(options: CreateServerOptions = {}) {
       clientName,
       clientSector,
       totalArea,
+      completionDate,
       image,
+      JSON.stringify(galleryImages),
       description,
       verified ? 1 : 0,
       actor,
@@ -1401,10 +1941,19 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     );
 
     db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('projects', projectId);
+    await flushToBlobStore();
     res.json({ ok: true, id: projectId });
+  };
+
+  app.patch('/api/cms/projects/:id/status', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handlePatchProjectStatus(req, res);
+  });
+  app.patch('/api/projects/:id/status', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handlePatchProjectStatus(req, res);
   });
 
-  app.delete('/api/cms/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  const handleDeleteProject = async (req: AuthenticatedRequest, res: Response) => {
+    await hydrateFromBlobStore(true);
     const projectId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(projectId) || projectId.length < 2 || projectId.length > 80) {
       res.status(400).json({ error: 'Invalid project identifier.' });
@@ -1417,10 +1966,19 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
       ).run('projects', projectId, req.adminUser?.username || 'admin', Date.now());
     }
+    await flushToBlobStore();
     res.json({ ok: true });
+  };
+
+  app.delete('/api/cms/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleDeleteProject(req, res);
+  });
+  app.delete('/api/projects/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleDeleteProject(req, res);
   });
 
-  app.post('/api/cms/awards', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/cms/awards', requireAdminAuth, async (req: AuthenticatedRequest, res) => {
+    await hydrateFromBlobStore(true);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const docId = body.id ? sanitizeSlugId(body.id, 'award') : sanitizeSlugId(body.title, 'award');
     const category = typeof body.category === 'string' ? body.category : '';
@@ -1460,7 +2018,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
     if (!isValidImageSource(image)) {
       res.status(400).json({
-        error: 'Provide a valid certificate image URL or compressed photo under 250KB.',
+        error: 'Provide a valid certificate image URL or uploaded image.',
       });
       return;
     }
@@ -1532,10 +2090,12 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
 
     db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('awards', docId);
+    await flushToBlobStore();
     res.json({ ok: true, id: docId });
   });
 
-  app.delete('/api/cms/awards/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  app.delete('/api/cms/awards/:id', requireAdminAuth, async (req: AuthenticatedRequest, res) => {
+    await hydrateFromBlobStore(true);
     const awardId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(awardId) || awardId.length < 2 || awardId.length > 80) {
       res.status(400).json({ error: 'Invalid award identifier.' });
@@ -1548,12 +2108,18 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
       ).run('awards', awardId, req.adminUser?.username || 'admin', Date.now());
     }
+    await flushToBlobStore();
     res.json({ ok: true });
   });
 
-  app.post('/api/cms/gallery', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  const handleSaveGallery = async (req: AuthenticatedRequest, res: Response, forcedId?: string) => {
+    await hydrateFromBlobStore(true);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const docId = body.id ? sanitizeSlugId(body.id, 'photo') : sanitizeSlugId(body.title, 'photo');
+    const docId = forcedId
+      ? sanitizeSlugId(forcedId, 'photo')
+      : body.id
+        ? sanitizeSlugId(body.id, 'photo')
+        : sanitizeSlugId(body.title, 'photo');
     const title = clipText(body.title, 160);
     const category = typeof body.category === 'string' ? body.category : '';
     const categoryLabel = clipText(body.categoryLabel, 60);
@@ -1576,7 +2142,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
     if (!isValidImageSource(image)) {
       res.status(400).json({
-        error: 'Provide a valid photo URL or compressed image under 250KB.',
+        error: 'Provide a valid photo URL or upload an image file.',
       });
       return;
     }
@@ -1628,10 +2194,27 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     }
 
     db.prepare('DELETE FROM cms_deleted WHERE collection = ? AND id = ?').run('gallery', docId);
+    await flushToBlobStore();
     res.json({ ok: true, id: docId });
+  };
+
+  app.post('/api/cms/gallery', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleSaveGallery(req, res);
+  });
+  app.post('/api/gallery', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleSaveGallery(req, res);
+  });
+  app.put('/api/cms/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const photoId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    void handleSaveGallery(req, res, photoId);
+  });
+  app.put('/api/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    const photoId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
+    void handleSaveGallery(req, res, photoId);
   });
 
-  app.delete('/api/cms/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+  const handleDeleteGallery = async (req: AuthenticatedRequest, res: Response) => {
+    await hydrateFromBlobStore(true);
     const photoId = Array.isArray(req.params.id) ? req.params.id[0] || '' : req.params.id || '';
     if (!ID_PATTERN.test(photoId) || photoId.length < 2 || photoId.length > 80) {
       res.status(400).json({ error: 'Invalid gallery photo identifier.' });
@@ -1644,10 +2227,19 @@ export async function createServerApp(options: CreateServerOptions = {}) {
         'INSERT OR REPLACE INTO cms_deleted (collection, id, deletedBy, deletedAt) VALUES (?, ?, ?, ?)'
       ).run('gallery', photoId, req.adminUser?.username || 'admin', Date.now());
     }
+    await flushToBlobStore();
     res.json({ ok: true });
+  };
+
+  app.delete('/api/cms/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleDeleteGallery(req, res);
+  });
+  app.delete('/api/gallery/:id', requireAdminAuth, (req: AuthenticatedRequest, res) => {
+    void handleDeleteGallery(req, res);
   });
 
-  app.post('/api/cms/restore', requireAdminAuth, (req, res) => {
+  app.post('/api/cms/restore', requireAdminAuth, async (req, res) => {
+    await hydrateFromBlobStore(true);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const collection = typeof body.collection === 'string' ? body.collection : '';
     const itemId = typeof body.id === 'string' ? body.id.trim() : '';
@@ -1664,6 +2256,7 @@ export async function createServerApp(options: CreateServerOptions = {}) {
     } else {
       db.prepare('DELETE FROM cms_deleted WHERE collection = ?').run(collection);
     }
+    await flushToBlobStore();
     res.json({ ok: true });
   });
 

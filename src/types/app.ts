@@ -34,6 +34,10 @@ export function isValidPageRoute(value: string): value is PageRoute {
   return (VALID_PAGE_ROUTES as readonly string[]).includes(value);
 }
 
+export function getAdminRoutePath(isAuthenticated: boolean): string {
+  return isAuthenticated ? '/admin/' : '/admin/login';
+}
+
 export function getRoutePath(route: AppRoute, hashSection?: string): string {
   const basePath =
     route === 'admin' ? '/admin/' : route === 'not-found' ? '/' : ROUTE_PATHS[route];
@@ -66,8 +70,12 @@ export function parseRouteFromLocation(pathname: string, hash: string): AppRoute
 
   const firstSegment = segments[0].toLowerCase();
 
-  if (firstSegment === 'admin' && segments.length === 1) {
-    return 'admin';
+  if (firstSegment === 'admin') {
+    const subSegment = segments[1]?.toLowerCase();
+    if (segments.length === 1 || (segments.length === 2 && (subSegment === 'login' || subSegment === 'dashboard'))) {
+      return 'admin';
+    }
+    return 'not-found';
   }
 
   if (firstSegment === 'projects' && segments.length <= 2) {

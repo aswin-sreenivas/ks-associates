@@ -14,6 +14,7 @@ import {
   AppRoute,
   PageRoute,
   ServiceCategory,
+  getAdminRoutePath,
   getRoutePath,
   parseProjectIdFromPathname,
   parseRouteFromLocation,
@@ -107,7 +108,7 @@ function scrollToSectionWithRetry(sectionId: string, attemptsLeft = 10) {
 }
 
 function AppContent() {
-  const { projects } = useCmsData();
+  const { projects, isAdminUser, authReady } = useCmsData();
   const [initialState] = useState(() => resolveInitialLocation(PROJECTS));
   const [currentPage, setCurrentPage] = useState<AppRoute>(initialState.route);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(initialState.project);
@@ -189,6 +190,21 @@ function AppContent() {
     }
   }, [currentPage, selectedProject]);
 
+  // Synchronize /admin/login <-> /admin/ based on server session status
+  useEffect(() => {
+    if (typeof window === 'undefined' || currentPage !== 'admin' || !authReady) return;
+    const expectedPath = getAdminRoutePath(isAdminUser);
+    const normalizedCurrent = window.location.pathname.replace(/\/+$/, '') || '/';
+    const normalizedExpected = expectedPath.replace(/\/+$/, '') || '/';
+    if (normalizedCurrent !== normalizedExpected) {
+      try {
+        window.history.replaceState(null, '', expectedPath);
+      } catch {
+        // Ignore history restrictions in sandboxed frames
+      }
+    }
+  }, [currentPage, isAdminUser, authReady]);
+
   // Back to top scroll listener
   useEffect(() => {
     const handleScroll = () => {
@@ -200,54 +216,64 @@ function AppContent() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleNavigate = useCallback((page: AppRoute, hashSection?: string) => {
-    const commitNavigation = () => {
-      startTransition(() => {
-        setSelectedProject(null);
-        setCurrentPage(page);
-      });
-      const targetPath = getRoutePath(page, hashSection);
-      const currentFull = `${window.location.pathname}${window.location.hash}`;
-
-      if (currentFull !== targetPath) {
-        try {
-          window.history.pushState(null, '', targetPath);
-        } catch {
-          window.location.hash = hashSection || page;
+  const handleNavigate = useCallback(
+    (page: AppRoute, hashSection?: string) => {
+      const resolveTargetPath = () => {
+        if (page === 'admin' && !hashSection) {
+          return getAdminRoutePath(isAdminUser);
         }
-      }
+        return getRoutePath(page, hashSection);
+      };
 
-      if (hashSection) {
-        scrollToSectionWithRetry(hashSection);
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    };
+      const commitNavigation = () => {
+        startTransition(() => {
+          setSelectedProject(null);
+          setCurrentPage(page);
+        });
+        const targetPath = resolveTargetPath();
+        const currentFull = `${window.location.pathname}${window.location.hash}`;
 
-    if (!getLoadedPageComponent(page)) {
-      void preloadPageComponent(page).then((loaded) => {
-        if (loaded) {
-          commitNavigation();
-          return;
+        if (currentFull !== targetPath) {
+          try {
+            window.history.pushState(null, '', targetPath);
+          } catch {
+            window.location.hash = hashSection || page;
+          }
         }
-        const targetPath = getRoutePath(page, hashSection);
-        try {
-          const last = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
-          if (Date.now() - last > 8000) {
-            window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
-            window.location.assign(targetPath);
+
+        if (hashSection) {
+          scrollToSectionWithRetry(hashSection);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      };
+
+      if (!getLoadedPageComponent(page)) {
+        void preloadPageComponent(page).then((loaded) => {
+          if (loaded) {
+            commitNavigation();
             return;
           }
-        } catch {
-          // Fall through to SPA state update
-        }
-        commitNavigation();
-      });
-      return;
-    }
+          const targetPath = resolveTargetPath();
+          try {
+            const last = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
+            if (Date.now() - last > 8000) {
+              window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+              window.location.assign(targetPath);
+              return;
+            }
+          } catch {
+            // Fall through to SPA state update
+          }
+          commitNavigation();
+        });
+        return;
+      }
 
-    commitNavigation();
-  }, []);
+      commitNavigation();
+    },
+    [isAdminUser]
+  );
 
   // Hidden Admin Keyboard Shortcut (Ctrl+Shift+A / Cmd+Shift+A)
   useEffect(() => {

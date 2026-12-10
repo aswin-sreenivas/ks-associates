@@ -1,10 +1,10 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * K S Associates – CMS API Client & Image Compression Utilities
+ * K S Associates – CMS API Client, Vercel Blob Upload & Image Optimization Utilities
  */
 
-import { AwardCertificateItem, ProjectItem } from '../data/company';
+import { AwardCertificateItem, ProjectDrawingItem, ProjectItem } from '../data/company';
 import { GalleryItem } from '../utils/galleryData';
 
 export interface CmsProjectDoc {
@@ -17,13 +17,15 @@ export interface CmsProjectDoc {
   clientName: string;
   clientSector: string;
   totalArea: string;
+  completionDate?: string;
   image: string;
+  galleryImages?: string[];
   description: string;
   verified: boolean;
   createdBy: string;
   updatedBy: string;
-  createdAt?: unknown;
-  updatedAt?: unknown;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface CmsAwardDoc {
@@ -44,8 +46,8 @@ export interface CmsAwardDoc {
   showInScroll: boolean;
   createdBy: string;
   updatedBy: string;
-  createdAt?: unknown;
-  updatedAt?: unknown;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface CmsGalleryDoc {
@@ -59,8 +61,8 @@ export interface CmsGalleryDoc {
   linkedProjectId: string;
   createdBy: string;
   updatedBy: string;
-  createdAt?: unknown;
-  updatedAt?: unknown;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export type AdminAuthMode = 'env' | 'claimed' | 'setup' | 'unavailable';
@@ -71,6 +73,7 @@ export interface AdminStatusResponse {
   authenticated: boolean;
   username: string | null;
   ephemeralStorage?: boolean;
+  blobStorageEnabled?: boolean;
   unavailableReason?: string;
 }
 
@@ -78,6 +81,13 @@ export interface AdminLoginResponse {
   token: string;
   username: string;
   authMode: 'env' | 'claimed';
+}
+
+export interface UploadedImageResult {
+  url: string;
+  contentType: string;
+  size: number;
+  storage: 'vercel-blob' | 'local-disk';
 }
 
 export const BLUEPRINT_LIMITS = {
@@ -91,7 +101,8 @@ export const BLUEPRINT_LIMITS = {
   clientNameMax: 140,
   clientSectorMax: 100,
   totalAreaMax: 80,
-  imageMaxBytes: 250000,
+  completionDateMax: 60,
+  imageMaxBytes: 450000,
   descriptionMax: 1500,
   refCodeMax: 60,
   issuerMax: 140,
@@ -150,13 +161,19 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 }
 
 /**
- * Compresses a user-selected image file to <= 185KB WebP/JPEG data URI so it fits
- * cleanly inside backend & CMS payload limits (<= 250,000 chars).
+ * Optimizes an image file on the client before permanent upload (1600px max edge, WebP/JPEG).
+ * Preserves sharp architectural and photographic detail while cutting upload size cleanly.
  */
-export async function compressImageFileForCms(file: File): Promise<string> {
+export async function optimizeImageForPermanentUpload(
+  file: File
+): Promise<{ dataUrl: string; contentType: string; fileName: string }> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a JPG, PNG, or WebP image file.');
   }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Selected image exceeds 15MB. Please pick a smaller image.');
+  }
+
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -166,7 +183,7 @@ export async function compressImageFileForCms(file: File): Promise<string> {
       el.src = objectUrl;
     });
 
-    const maxDim = 960;
+    const maxDim = 1600;
     const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -180,26 +197,98 @@ export async function compressImageFileForCms(file: File): Promise<string> {
     }
     ctx.drawImage(img, 0, 0, width, height);
 
-    const qualities = [0.82, 0.7, 0.56, 0.42];
+    const qualities = [0.86, 0.76, 0.64, 0.5];
     for (const q of qualities) {
       const webpData = canvas.toDataURL('image/webp', q);
-      if (webpData.startsWith('data:image/webp') && webpData.length <= 185000) {
-        return webpData;
+      if (webpData.startsWith('data:image/webp') && webpData.length <= 1800000) {
+        const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
+        return { dataUrl: webpData, contentType: 'image/webp', fileName: `${stem}.webp` };
       }
       const jpegData = canvas.toDataURL('image/jpeg', q);
-      if (jpegData.length <= 185000) {
-        return jpegData;
+      if (jpegData.length <= 1800000) {
+        const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
+        return { dataUrl: jpegData, contentType: 'image/jpeg', fileName: `${stem}.jpg` };
       }
     }
 
-    const fallback = canvas.toDataURL('image/jpeg', 0.32);
-    if (fallback.length > BLUEPRINT_LIMITS.imageMaxBytes) {
-      throw new Error('Selected image is too large. Please pick a smaller photo or paste an image URL.');
-    }
-    return fallback;
+    const fallback = canvas.toDataURL('image/jpeg', 0.42);
+    const stem = file.name.replace(/\.[^.]+$/, '') || 'ks-photo';
+    return { dataUrl: fallback, contentType: 'image/jpeg', fileName: `${stem}.jpg` };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+/**
+ * Legacy helper kept for direct data-URI compression fallback if needed.
+ */
+export async function compressImageFileForCms(file: File): Promise<string> {
+  const optimized = await optimizeImageForPermanentUpload(file);
+  return optimized.dataUrl;
+}
+
+/**
+ * Optimizes an image file and uploads it permanently via /api/upload (Vercel Blob in production,
+ * /api/uploads/:name locally) with real upload progress events.
+ */
+export async function uploadImageToPermanentStorage(
+  token: string | null,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<UploadedImageResult> {
+  onProgress?.(10);
+  const optimized = await optimizeImageForPermanentUpload(file);
+  onProgress?.(35);
+
+  const payload = JSON.stringify({
+    fileName: optimized.fileName,
+    contentType: optimized.contentType,
+    dataBase64: optimized.dataUrl,
+  });
+
+  return new Promise<UploadedImageResult>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload', true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(95, Math.round(35 + (event.loaded / event.total) * 60));
+        onProgress?.(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}') as Partial<UploadedImageResult> & {
+          error?: string;
+        };
+        if (xhr.status >= 200 && xhr.status < 300 && data.url) {
+          onProgress?.(100);
+          resolve({
+            url: data.url,
+            contentType: data.contentType || optimized.contentType,
+            size: Number(data.size || payload.length),
+            storage: data.storage || 'local-disk',
+          });
+          return;
+        }
+        reject(new CmsApiError(data.error || `Upload failed with status ${xhr.status}.`, xhr.status));
+      } catch {
+        reject(new CmsApiError(`Upload failed with status ${xhr.status}.`, xhr.status));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Network error while uploading image. Please check connection and try again.'));
+    };
+
+    xhr.send(payload);
+  });
 }
 
 function buildAuthHeaders(token?: string | null, includeJson = false): Record<string, string> {
@@ -332,7 +421,9 @@ export interface SaveProjectInput {
   clientName: string;
   clientSector: string;
   totalArea: string;
+  completionDate?: string;
   image: string;
+  galleryImages?: string[];
   description: string;
   verified: boolean;
 }
@@ -344,7 +435,11 @@ export async function saveCmsProject(token: string, input: SaveProjectInput): Pr
   const clientName = clipText(input.clientName, BLUEPRINT_LIMITS.clientNameMax);
   const clientSector = clipText(input.clientSector, BLUEPRINT_LIMITS.clientSectorMax);
   const totalArea = clipText(input.totalArea || '', BLUEPRINT_LIMITS.totalAreaMax);
+  const completionDate = clipText(input.completionDate || '', BLUEPRINT_LIMITS.completionDateMax);
   const image = input.image.trim();
+  const galleryImages = Array.isArray(input.galleryImages)
+    ? Array.from(new Set(input.galleryImages.map((u) => u.trim()).filter(Boolean))).slice(0, 16)
+    : [];
   const description = clipText(input.description, BLUEPRINT_LIMITS.descriptionMax);
 
   if (title.length < 2) throw new Error('Project title must be at least 2 characters.');
@@ -353,11 +448,15 @@ export async function saveCmsProject(token: string, input: SaveProjectInput): Pr
   if (clientSector.length < 2) throw new Error('Client sector must be at least 2 characters.');
   if (description.length < 5) throw new Error('Description must be at least 5 characters.');
   if (!image || image.length > BLUEPRINT_LIMITS.imageMaxBytes) {
-    throw new Error('Provide a valid cover image URL or compressed photo under 250KB.');
+    throw new Error('Provide a valid cover image URL or upload an image file.');
   }
 
-  const res = await fetch('/api/cms/projects', {
-    method: 'POST',
+  const endpoint = input.id
+    ? `/api/cms/projects/${encodeURIComponent(docId)}`
+    : '/api/cms/projects';
+
+  const res = await fetch(endpoint, {
+    method: input.id ? 'PUT' : 'POST',
     credentials: 'same-origin',
     headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
@@ -370,7 +469,9 @@ export async function saveCmsProject(token: string, input: SaveProjectInput): Pr
       clientName,
       clientSector,
       totalArea,
+      completionDate,
       image,
+      galleryImages,
       description,
       verified: Boolean(input.verified),
     }),
@@ -399,7 +500,9 @@ export async function updateCmsProjectStatus(
         clientName: clipText(project.client.name, BLUEPRINT_LIMITS.clientNameMax),
         clientSector: clipText(project.client.sector, BLUEPRINT_LIMITS.clientSectorMax),
         totalArea: clipText(project.totalArea || '', BLUEPRINT_LIMITS.totalAreaMax),
+        completionDate: clipText(project.completionDate || '', BLUEPRINT_LIMITS.completionDateMax),
         image: project.image,
+        galleryImages: project.galleryImages || [],
         description: clipText(project.description, BLUEPRINT_LIMITS.descriptionMax),
         verified: Boolean(project.verified),
       },
@@ -468,7 +571,7 @@ export async function saveCmsAward(token: string, input: SaveAwardInput): Promis
   if (domain.length < 2) throw new Error('Project / Scope domain must be at least 2 characters.');
   if (summary.length < 5) throw new Error('Summary must be at least 5 characters.');
   if (!image || image.length > BLUEPRINT_LIMITS.imageMaxBytes) {
-    throw new Error('Provide a valid certificate image URL or compressed photo under 250KB.');
+    throw new Error('Provide a valid certificate image URL or uploaded image.');
   }
 
   const res = await fetch('/api/cms/awards', {
@@ -538,11 +641,15 @@ export async function saveCmsGalleryPhoto(
   if (location.length < 2) throw new Error('Location must be at least 2 characters.');
   if (caption.length < 2) throw new Error('Caption must be at least 2 characters.');
   if (!image || image.length > BLUEPRINT_LIMITS.imageMaxBytes) {
-    throw new Error('Provide a valid photo URL or compressed image under 250KB.');
+    throw new Error('Provide a valid photo URL or uploaded image file.');
   }
 
-  const res = await fetch('/api/cms/gallery', {
-    method: 'POST',
+  const endpoint = input.id
+    ? `/api/cms/gallery/${encodeURIComponent(docId)}`
+    : '/api/cms/gallery';
+
+  const res = await fetch(endpoint, {
+    method: input.id ? 'PUT' : 'POST',
     credentials: 'same-origin',
     headers: buildAuthHeaders(token, true),
     body: JSON.stringify({
@@ -587,11 +694,59 @@ export async function restoreCmsCollection(
   await parseJsonResponse(res);
 }
 
+export function buildProjectDrawingsList(
+  coverImage: string,
+  extraImages: readonly string[] | undefined,
+  category: ProjectItem['category'],
+  description: string,
+  baseDrawings?: ProjectDrawingItem[]
+): ProjectDrawingItem[] {
+  const cleanExtras = Array.isArray(extraImages)
+    ? extraImages.map((u) => u.trim()).filter((u) => u && u !== coverImage)
+    : [];
+
+  if (cleanExtras.length > 0) {
+    return [
+      {
+        label: category === 'survey' ? 'Primary Survey View' : 'Cover Elevation / View',
+        type: 'exterior',
+        image: coverImage,
+        caption: description,
+      },
+      ...cleanExtras.map((imgUrl, idx) => ({
+        label: `Project Gallery Photo ${idx + 1}`,
+        type: 'exterior' as const,
+        image: imgUrl,
+        caption: description,
+      })),
+    ];
+  }
+
+  if (baseDrawings && baseDrawings.length > 0) {
+    return baseDrawings.map((d, idx) =>
+      idx === 0 && coverImage !== d.image ? { ...d, image: coverImage } : d
+    );
+  }
+
+  return [
+    {
+      label: category === 'survey' ? 'Survey Field View' : 'Project Elevation / Site View',
+      type: 'exterior',
+      image: coverImage,
+      caption: description,
+    },
+  ];
+}
+
 export function mapCmsProjectToProjectItem(
   docData: CmsProjectDoc,
   baseProject?: ProjectItem
 ): ProjectItem {
   const useCustomImage = Boolean(docData.image && docData.image !== baseProject?.image);
+  const galleryImages = Array.isArray(docData.galleryImages)
+    ? docData.galleryImages.filter(Boolean)
+    : baseProject?.galleryImages;
+
   return {
     id: docData.id,
     title: docData.title,
@@ -599,6 +754,8 @@ export function mapCmsProjectToProjectItem(
     category: docData.category,
     status: docData.status,
     location: docData.location,
+    completionDate: docData.completionDate || baseProject?.completionDate || undefined,
+    createdAt: typeof docData.createdAt === 'number' ? docData.createdAt : baseProject?.createdAt,
     client: {
       name: docData.clientName,
       contactPerson: baseProject?.client.contactPerson,
@@ -608,21 +765,22 @@ export function mapCmsProjectToProjectItem(
     },
     verified: docData.verified,
     image: docData.image,
+    galleryImages,
     thumbnailWebp: useCustomImage ? undefined : baseProject?.thumbnailWebp,
     cadDrawing: baseProject?.cadDrawing,
-    drawings: baseProject?.drawings || [
-      {
-        label: docData.category === 'survey' ? 'Survey Field View' : 'Project Elevation / Site View',
-        type: 'exterior',
-        image: docData.image,
-        caption: docData.description,
-      },
-    ],
+    drawings: buildProjectDrawingsList(
+      docData.image,
+      docData.galleryImages,
+      docData.category,
+      docData.description,
+      baseProject?.drawings
+    ),
     areaDetails: baseProject?.areaDetails,
     totalArea: docData.totalArea || baseProject?.totalArea,
     availableMaterials: baseProject?.availableMaterials || [
       `${docData.projectType} Scope`,
       `Status: ${docData.status}`,
+      ...(docData.completionDate ? [`Completion: ${docData.completionDate}`] : []),
       docData.location,
     ],
     description: docData.description,
