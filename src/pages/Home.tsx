@@ -420,18 +420,33 @@ export const Home: React.FC<HomeProps> = ({
           <div className="ks-grid-2">
             {featuredProjects.map((project) => (
               <article key={project.id} className="ks-card ks-interactive-card">
-                <figure className="ks-card__media">
-                  <picture className="block w-full h-full">
+                <figure className={`ks-card__media ${project.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
+                  {project.mediaFit === 'contain' && (
+                    <img
+                      src={project.image}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
+                    />
+                  )}
+                  <picture className="relative z-10 block w-full h-full">
                     {project.thumbnailWebp && <source srcSet={project.thumbnailWebp} type="image/webp" />}
                     <img
                       src={project.image}
                       alt={`${project.title} in ${project.location} — ${project.projectType} elevation and site plans`}
-                      width={880}
-                      height={535}
+                      width={project.mediaFit === 'contain' ? 720 : 880}
+                      height={project.mediaFit === 'contain' ? 1280 : 535}
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
-                      className="ks-card__img"
+                      className={
+                        project.mediaFit === 'contain'
+                          ? 'ks-card__img--contain'
+                          : 'ks-card__img'
+                      }
                     />
                   </picture>
                   <figcaption className="ks-card__badge">

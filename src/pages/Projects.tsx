@@ -202,21 +202,36 @@ export const Projects: React.FC<ProjectsProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="ks-card__media">
-                      <picture className="block w-full h-full">
+                    <div className={`ks-card__media ${project.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
+                      {project.mediaFit === 'contain' && (
+                        <img
+                          src={project.image}
+                          alt=""
+                          aria-hidden="true"
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
+                        />
+                      )}
+                      <picture className="relative z-10 block w-full h-full">
                         {project.thumbnailWebp && (
                           <source srcSet={project.thumbnailWebp} type="image/webp" />
                         )}
                         <img
                           src={project.image}
                           alt={`${project.title} in ${project.location} — ${project.projectType} exterior elevation`}
-                          width={880}
-                          height={535}
+                          width={project.mediaFit === 'contain' ? 720 : 880}
+                          height={project.mediaFit === 'contain' ? 1280 : 535}
                           loading={index === 0 ? 'eager' : 'lazy'}
                           fetchPriority={index === 0 ? 'high' : undefined}
                           decoding="async"
                           referrerPolicy="no-referrer"
-                          className="ks-card__img"
+                          className={
+                            project.mediaFit === 'contain'
+                              ? 'ks-card__img--contain'
+                              : 'ks-card__img'
+                          }
                         />
                       </picture>
 
@@ -235,7 +250,7 @@ export const Projects: React.FC<ProjectsProps> = ({
                         <span>{project.status}</span>
                       </div>
 
-                      <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+                      <div className="absolute inset-0 z-20 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
                         <span className="px-3.5 py-1.5 bg-[#343A24] text-[#C6A65B] rounded-[2px] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border border-[#C6A65B]/40">
                           <Icon name="eye" />
                           <span>Inspect Details</span>

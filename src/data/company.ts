@@ -171,6 +171,7 @@ export interface ProjectItem {
   verified: boolean;
   hasBlueprintPlaceholder?: boolean;
   image: string;
+  mediaFit?: 'cover' | 'contain';
   galleryImages?: string[];
   thumbnailWebp?: string;
   cadDrawing?: string;
@@ -347,6 +348,7 @@ export const PROJECTS: ProjectItem[] = [
     },
     verified: true,
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
+    mediaFit: 'contain',
     drawings: [
       {
         label: 'Total Station & DGPS Fieldwork',

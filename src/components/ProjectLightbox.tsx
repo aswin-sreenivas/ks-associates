@@ -250,8 +250,6 @@ export const ProjectLightbox: React.FC<ProjectLightboxProps> = ({
                     <img
                       src={currentDrawing.image}
                       alt={`${project.title} in ${project.location} — ${currentDrawing.label}`}
-                      width={1600}
-                      height={972}
                       decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setImageError(true)}
@@ -265,7 +263,7 @@ export const ProjectLightbox: React.FC<ProjectLightboxProps> = ({
                             }
                       }
                       className={`${
-                        zoomLevel === 1 ? 'max-h-[46vh] sm:max-h-[50vh] w-auto max-w-full' : 'h-auto'
+                        zoomLevel === 1 ? 'max-h-[46vh] sm:max-h-[50vh] w-auto h-auto max-w-full' : 'h-auto'
                       } object-contain rounded-[2px] select-none transition-all duration-150 m-auto`}
                     />
                   )}

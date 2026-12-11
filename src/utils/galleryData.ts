@@ -25,6 +25,7 @@ export interface GalleryItem {
   caption: string;
   image: string;
   thumbnailWebp?: string;
+  mediaFit?: 'cover' | 'contain';
   linkedProjectId?: string;
   isCmsManaged?: boolean;
 }
@@ -69,6 +70,7 @@ export function buildBuiltInGalleryItems(projects: readonly ProjectItem[]): Gall
         caption: drawing.caption || project.description,
         image: drawing.image,
         thumbnailWebp,
+        mediaFit: project.mediaFit,
         linkedProjectId: project.id,
       });
     }

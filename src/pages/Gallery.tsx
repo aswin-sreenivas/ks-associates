@@ -157,31 +157,48 @@ export const Gallery: React.FC<GalleryProps> = ({
           {filteredItems.map((item, index) => (
             <article key={item.id} className="ks-card ks-interactive-card group">
               <div>
-                <figure className="ks-card__media">
+                <figure className={`ks-card__media ${item.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
                   {failedImages[item.id] ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white bg-[#242918] space-y-2">
                       <Icon name="layers" className="ks-icon ks-icon--xl ks-icon--gold" />
                       <span className="text-xs text-[#DECA8D]">{item.categoryLabel}</span>
                     </div>
                   ) : (
-                    <picture className="block w-full h-full">
-                      {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
-                      <img
-                        src={item.image}
-                        alt={`${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`}
-                        width={880}
-                        height={535}
-                        loading={index === 0 ? 'eager' : 'lazy'}
-                        fetchPriority={index === 0 ? 'high' : undefined}
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={() => markImageFailed(item.id)}
-                        className="ks-card__img"
-                      />
-                    </picture>
+                    <>
+                      {item.mediaFit === 'contain' && (
+                        <img
+                          src={item.image}
+                          alt=""
+                          aria-hidden="true"
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
+                        />
+                      )}
+                      <picture className="relative z-10 block w-full h-full">
+                        {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
+                        <img
+                          src={item.image}
+                          alt={`${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`}
+                          width={item.mediaFit === 'contain' ? 720 : 880}
+                          height={item.mediaFit === 'contain' ? 1280 : 535}
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          fetchPriority={index === 0 ? 'high' : undefined}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => markImageFailed(item.id)}
+                          className={
+                            item.mediaFit === 'contain'
+                              ? 'ks-card__img--contain'
+                              : 'ks-card__img'
+                          }
+                        />
+                      </picture>
+                    </>
                   )}
 
-                  <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+                  <div className="absolute inset-0 z-20 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
                     <span className="px-3.5 py-1.5 bg-[#343A24] text-[#C6A65B] rounded-[2px] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border border-[#C6A65B]/40">
                       <Icon name="zoom-in" />
                       <span>Open Viewer</span>
