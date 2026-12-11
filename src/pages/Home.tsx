@@ -184,9 +184,85 @@ export const Home: React.FC<HomeProps> = ({
         </div>
       </section>
 
-      {/* ===================== VISION, MISSION & CORE VALUES ===================== */}
+      {/* ===================== COMPANY INTRODUCTION ===================== */}
       <section
         id="intro-section"
+        aria-labelledby="company-intro-heading"
+        className="ks-section ks-section--white"
+      >
+        <div className="corporate-container ks-stack">
+          <div className="max-w-4xl space-y-5">
+            <div className="ks-section-head__copy">
+              <span className="ks-kicker">
+                10+ Years of Experience · Established Civil &amp; Survey Practice
+              </span>
+              <h2 id="company-intro-heading" className="ks-heading-lg">
+                Building Trust &amp; Precision Across Kerala
+              </h2>
+            </div>
+
+            <div className="space-y-3.5 text-sm sm:text-[15px] text-[#4A4D46] leading-relaxed">
+              <p>
+                <strong className="text-[#292B27]">{COMPANY_INFO.fullName}</strong> brings over{' '}
+                <strong className="text-[#343A24]">10+ years of hands-on industry experience</strong>{' '}
+                as civil contractors in Feroke, Kozhikode. Operating from our registered office at{' '}
+                {COMPANY_INFO.address.landmark}, Feroke, Calicut, we partner with homeowners,
+                commercial developers, and institutional EPC firms across Kerala.
+              </p>
+              <p>
+                By uniting <strong className="text-[#292B27]">Total Station &amp; DGPS land surveying</strong>{' '}
+                with <strong className="text-[#292B27]">CAD working-drawing planning and RCC structural construction</strong>,
+                we eliminate site discrepancies early—delivering durable residential villas, commercial
+                complexes, highway corridor surveys, and certified institutional subcontracts on schedule.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-4 pt-5 border-t border-[#292B27]/10">
+              <div>
+                <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">10+ Yrs</div>
+                <div className="ks-card__note">Construction &amp; Survey Experience</div>
+              </div>
+              <div>
+                <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">350 km</div>
+                <div className="ks-card__note">Highway &amp; Route Survey Scope</div>
+              </div>
+              <div>
+                <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">ISO Partner</div>
+                <div className="ks-card__note">Certified RCC Subcontracts</div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center gap-5">
+              <a
+                href={getRoutePath('about')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('about');
+                }}
+                className="ks-link-action"
+              >
+                Read Full Company Profile
+                <Icon name="arrow-right" className="ks-icon ks-icon--slide" />
+              </a>
+              <a
+                href={getRoutePath('services')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('services');
+                }}
+                className="ks-link-action ks-link-action--gold"
+              >
+                Explore Construction &amp; Survey Services
+                <Icon name="arrow-up-right" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================== VISION, MISSION & CORE VALUES ===================== */}
+      <section
+        id="vision-mission-section"
         aria-labelledby="vision-mission-home-heading"
         className="ks-section ks-section--ivory"
       >

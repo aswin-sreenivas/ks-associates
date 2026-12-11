@@ -10,13 +10,9 @@ import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { ClientsSection } from '../components/ClientsSection';
 import heroImg1 from '@/src/assets/images/ks_hero_render_1793621473732.jpg';
 import constructionRccImg from '@/src/assets/images/ks_construction_rcc_1793621557021.jpg';
-import surveyingSiteImg from '@/src/assets/images/ks_surveying_site_1793621570744.jpg';
-import cadDrawingImg from '@/src/assets/pdf_extracts/royalvilla_floorplan.webp';
 import heroImg1Webp from '@/src/assets/optimized/ks_hero_render.webp';
 import heroImg1MobileWebp from '@/src/assets/optimized/ks_hero_render_mobile.webp';
 import constructionRccWebp from '@/src/assets/optimized/ks_construction_rcc.webp';
-import surveyingSiteWebp from '@/src/assets/optimized/ks_surveying_site.webp';
-import cadDrawingWebp from '@/src/assets/optimized/royalvilla_floorplan.webp';
 import shajahanPortraitWebp from '@/src/assets/optimized/shajahan_portrait.webp';
 import farhadPortraitWebp from '@/src/assets/optimized/farhad_portrait.webp';
 import { Icon } from '../components/Icon';
@@ -127,70 +123,81 @@ export const About: React.FC<AboutProps> = ({
         </section>
 
         {/* SECTION 1: Company Introduction */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="space-y-2">
-              <span className="ks-kicker">
-                Section <span className="font-numeric">01</span> · Corporate Profile
-              </span>
-              <h2 className="ks-heading-lg">
-                Company Introduction
-              </h2>
-            </div>
+        <section
+          aria-labelledby="company-intro-heading"
+          className="rounded-[2px] border border-[#292B27]/12 bg-white overflow-hidden"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7 p-7 sm:p-10 lg:p-12 flex flex-col justify-between space-y-8">
+              <div className="space-y-6">
+                <div className="pb-6 border-b border-[#292B27]/10 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#595B53]">
+                    <span className="ks-kicker">
+                      Section <span className="font-numeric">01</span> · Corporate Profile
+                    </span>
+                  </div>
+                  <h2 id="company-intro-heading" className="ks-heading-lg">
+                    Company Introduction
+                  </h2>
+                  <p className="text-xs font-medium text-[#595B53] flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                    <span className="font-numeric font-bold text-[#343A24]">10+ Years Experience</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Feroke, Kozhikode</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Construction &amp; Surveying</span>
+                  </p>
+                </div>
 
-            <div className="space-y-4 text-[15px] sm:text-base text-[#4A4D46] leading-relaxed">
-              <p>
-                <strong className="text-[#292B27]">{COMPANY_INFO.fullName}</strong> is one of the dedicated engineering and construction companies in Feroke, Kozhikode, committed to delivering reliable building construction services in Calicut and precision land surveying with integrity and professionalism. Operating with GSTIN registration <span className="font-numeric text-[#292B27] font-bold">{COMPANY_INFO.gstin}</span> from our office in Farook Hospital Complex, we serve residential, commercial, and institutional clients across Kerala.
-              </p>
-              <p>
-                Our services focus on planning, designing and executing construction projects with meticulous attention to quality, safety and customer satisfaction. We aim to turn our clients' visions into reality through innovative ideas, skilled workmanship and strong foundations.
-              </p>
-              <p>
-                Our core activities center on two interconnected engineering pillars: <strong>Construction</strong> and <strong>Survey</strong>. Accurate survey data establishes the site's physical truth, CAD floor plans validate spatial proportions, and disciplined structural execution builds enduring landmarks.
-              </p>
-            </div>
+                <div className="space-y-4 text-[15px] text-[#4A4D46] leading-[1.7] max-w-[65ch]">
+                  <p>
+                    With over <span className="font-numeric text-[#292B27] font-bold">10+</span> years of industry experience, <strong className="font-semibold text-[#292B27]">{COMPANY_INFO.fullName}</strong> is one of the dedicated engineering and construction companies in Feroke, Kozhikode, committed to delivering reliable building construction services in Calicut and precision land surveying with integrity and professionalism. Operating from our office in Farook Hospital Complex, we serve residential, commercial, and institutional clients across Kerala.
+                  </p>
+                  <p>
+                    Our services focus on planning, designing and executing construction projects with meticulous attention to quality, safety and customer satisfaction. We aim to turn our clients&apos; visions into reality through innovative ideas, skilled workmanship and strong foundations.
+                  </p>
+                  <p>
+                    Our core activities center on two interconnected engineering pillars: <strong className="font-semibold text-[#292B27]">Construction</strong> and <strong className="font-semibold text-[#292B27]">Survey</strong>. Accurate survey data establishes the site&apos;s physical truth, CAD floor plans validate spatial proportions, and disciplined structural execution builds enduring landmarks.
+                  </p>
+                </div>
+              </div>
 
-            <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-[#292B27]">
-              <div className="p-4 bg-white rounded-[2px] border border-[#292B27]/10 space-y-1.5">
-                <span className="text-[#7D6326] text-[11px] uppercase tracking-wider block font-semibold">
-                  CALL &amp; WHATSAPP DESK
-                </span>
-                <div className="text-[#4A4D46] leading-relaxed space-y-1">
-                  <div>
+              <div className="pt-6 border-t border-[#292B27]/10 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs text-[#292B27]">
+                <div className="space-y-1.5">
+                  <span className="text-[#7D6326] text-[11px] uppercase tracking-[0.14em] block font-semibold">
+                    Call &amp; WhatsApp Desk
+                  </span>
+                  <div className="text-[#4A4D46] leading-relaxed flex flex-wrap items-center gap-x-3 gap-y-1">
                     <a
                       href={`tel:${COMPANY_INFO.phone}`}
-                      className="font-numeric font-bold text-[#292B27] hover:text-[#7D6326]"
+                      className="font-numeric font-bold text-sm text-[#292B27] hover:text-[#7D6326] transition-colors"
                     >
                       {COMPANY_INFO.displayPhone}
                     </a>
-                  </div>
-                  <div>
+                    <span aria-hidden="true" className="text-[#292B27]/25">/</span>
                     <a
                       href={`https://wa.me/${COMPANY_INFO.whatsappNumber}?text=${encodeURIComponent(
                         COMPANY_INFO.whatsappMessage
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-semibold text-[#15803D] hover:underline"
+                      className="font-semibold text-[#15803D] hover:underline whitespace-nowrap"
                     >
                       Chat on WhatsApp ↗
                     </a>
                   </div>
                 </div>
-              </div>
-              <div className="p-4 bg-white rounded-[2px] border border-[#292B27]/10 space-y-1">
-                <span className="text-[#7D6326] text-[11px] uppercase tracking-wider block font-semibold">
-                  REGISTERED OFFICE
-                </span>
-                <span className="text-[#4A4D46] leading-relaxed block">
-                  {COMPANY_INFO.address.line1}, {COMPANY_INFO.address.landmark}, Feroke, Calicut – {COMPANY_INFO.address.pincode}
-                </span>
+                <div className="space-y-1.5">
+                  <span className="text-[#7D6326] text-[11px] uppercase tracking-[0.14em] block font-semibold">
+                    Registered Office
+                  </span>
+                  <span className="text-[#4A4D46] leading-relaxed block">
+                    {COMPANY_INFO.address.line1}, {COMPANY_INFO.address.landmark}, Feroke, Calicut – {COMPANY_INFO.address.pincode}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="lg:col-span-5">
-            <div className="relative rounded-[2px] overflow-hidden border border-[#292B27]/12 shadow-sm aspect-[4/3]">
+            <div className="lg:col-span-5 relative min-h-[280px] sm:min-h-[360px] lg:min-h-full bg-[#242918] border-t lg:border-t-0 lg:border-l border-[#292B27]/10">
               <picture className="block w-full h-full">
                 <source
                   srcSet={`${heroImg1MobileWebp} 800w, ${heroImg1Webp} 1280w`}
@@ -208,8 +215,13 @@ export const About: React.FC<AboutProps> = ({
                   className="w-full h-full object-cover"
                 />
               </picture>
-              <div className="absolute bottom-3 right-3 bg-[#343A24] text-[#C6A65B] text-[11px] px-2.5 py-1 rounded-[2px] font-semibold uppercase tracking-wider">
-                Civil Engineering Practice
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#242918]/90 via-[#242918]/45 to-transparent p-6">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DECA8D] block">
+                  Civil Engineering Practice
+                </span>
+                <p className="text-xs text-white/90 mt-1">
+                  Integrated land surveying, architectural CAD drafting, and structural civil works across Kerala.
+                </p>
               </div>
             </div>
           </div>
@@ -365,133 +377,6 @@ export const About: React.FC<AboutProps> = ({
               </p>
             </li>
           </ol>
-        </section>
-
-        {/* SECTION 4: Our Expertise */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 order-2 lg:order-1">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="aspect-square rounded-[2px] overflow-hidden border border-[#292B27]/10">
-                <picture className="block w-full h-full">
-                  <source srcSet={constructionRccWebp} type="image/webp" />
-                  <img
-                    src={constructionRccImg}
-                    alt="RCC structural framework and concrete slab construction in Kozhikode by K S Associates"
-                    width={880}
-                    height={491}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </picture>
-              </div>
-              <div className="aspect-square rounded-[2px] overflow-hidden border border-[#292B27]/10">
-                <picture className="block w-full h-full">
-                  <source srcSet={surveyingSiteWebp} type="image/webp" />
-                  <img
-                    src={surveyingSiteImg}
-                    alt="Precision land surveying and site boundary measurement in Calicut by K S Associates"
-                    width={880}
-                    height={491}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </picture>
-              </div>
-              <div className="aspect-video rounded-[2px] overflow-hidden border border-[#292B27]/10 col-span-2">
-                <picture className="block w-full h-full">
-                  <source srcSet={cadDrawingWebp} type="image/webp" />
-                  <img
-                    src={cadDrawingImg}
-                    alt="Architectural working CAD floor plans and structural blueprint drafting by K S Associates"
-                    width={1000}
-                    height={567}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </picture>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 order-1 lg:order-2 space-y-6">
-            <div className="space-y-2">
-              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7D6326]">
-                Section <span className="font-numeric">04</span> · Core Competencies
-              </span>
-              <h2 className="ks-heading-lg">
-                Our Expertise
-              </h2>
-            </div>
-
-            <div className="space-y-4 text-[15px] text-[#4A4D46] leading-relaxed">
-              <p>
-                Our technical capability spans commercial buildings, multi-family residential apartments, and custom villas across Kozhikode and Malappuram districts.
-              </p>
-              <ul className="space-y-3 text-xs sm:text-sm text-[#292B27]">
-                <li className="flex items-start gap-2.5">
-                  <Icon name="check-circle" className="ks-icon ks-icon--md ks-icon--gold mt-0.5" />
-                  <span>
-                    <strong>Reinforced Concrete (RCC) Subcontracts:</strong> Execution of foundations, load-bearing columns, floor beams, and structural slabs for public and institutional buildings.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Icon name="check-circle" className="ks-icon ks-icon--md ks-icon--gold mt-0.5" />
-                  <span>
-                    <strong>Engineering Surveying &amp; Demarcation:</strong> Establishing site boundaries, property dimensions, and coordinate baselines.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Icon name="check-circle" className="ks-icon ks-icon--md ks-icon--gold mt-0.5" />
-                  <span>
-                    <strong>Working CAD Drafting &amp; Site Plans:</strong> Translating site survey measurements into build-ready residential and commercial floor plans and setback drawings.
-                  </span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 5 & 6: Our Commitment & Our Work Philosophy */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="p-6 sm:p-8 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/10 space-y-4">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7D6326]">
-              Section <span className="font-numeric">05</span> · Quality Standards
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-heading font-semibold text-[#343A24] text-balance">
-              Our Commitment
-            </h2>
-            <div className="space-y-3 text-xs sm:text-sm text-[#4A4D46] leading-relaxed">
-              <p>
-                At K S Associates, our commitment is centered on transparency, build quality, and structural accountability. We follow standard site testing and quality-control practices with disciplined material oversight.
-              </p>
-              <p>
-                We work diligently so that drawings delivered are practical to build, site dimensions are carefully checked, and structural concrete members adhere to approved architectural specifications and project milestones.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-6 sm:p-8 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/10 space-y-4">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7D6326]">
-              Section <span className="font-numeric">06</span> · Ethos
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-heading font-semibold text-[#343A24] text-balance">
-              Our Work Philosophy
-            </h2>
-            <div className="space-y-3 text-xs sm:text-sm text-[#4A4D46] leading-relaxed">
-              <p className="font-medium text-[#292B27]">
-                "A building is only as reliable as the foundation beneath it and the planning behind it."
-              </p>
-              <p>
-                We believe that sound architecture is a careful synthesis of site context, structural principles, and craftsmanship. By maintaining focus across our two core services—Construction and Survey—we help clients build enduring, functional structures.
-              </p>
-            </div>
-          </div>
         </section>
 
       </div>
