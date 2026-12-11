@@ -330,10 +330,9 @@ export const PROJECTS: ProjectItem[] = [
     availableMaterials: [
       'DGPS Primary Control Network',
       'L-Section & Cross-Section Profiles',
-      'Earthwork Cut & Fill Quantity Schedules',
     ],
     description:
-      'High-precision corridor alignment, topographic profiling, benchmark establishment, and earthwork quantity surveying across 350 km of highway and arterial road infrastructure.',
+      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 350 km of highway and arterial road infrastructure.',
   },
   {
     id: 'chungam-apartment',
@@ -721,11 +720,10 @@ export const SCROLL_CLIENTS_AND_AWARDS: AwardCertificateItem[] = [
     mediaFit: 'contain',
     imageAlt: 'Elitepath Infrastructure Partners logo',
     summary:
-      'Long-corridor Total Station and DGPS route alignment, cross-section profiling, and earthwork quantity estimation across 350 km.',
+      'Long-corridor Total Station and DGPS route alignment and cross-section profiling across 350 km.',
     highlights: [
       '350 km Corridor Route Survey',
       'DGPS Control Network & Contours',
-      'Cut & Fill Quantity Estimation',
     ],
   },
   CERTIFICATES_AND_AWARDS[2],
@@ -779,7 +777,7 @@ export const CLIENTS: ClientItem[] = [
     projectTitle: 'National Highway Corridor Survey',
     deliverableMetric: '350 km Total Station & DGPS Scope',
     details:
-      'Centerline alignment, topographic contour profiling, benchmark establishment, and earthwork quantity schedules.',
+      'Centerline alignment, topographic contour profiling, and benchmark establishment.',
     logo: elitepathLogoWebp,
     logoWebp: elitepathLogoWebp,
     linkedProjectId: 'hyderabad-road-survey',

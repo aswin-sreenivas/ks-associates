@@ -203,32 +203,21 @@ export const Home: React.FC<HomeProps> = ({
 
             <div className="space-y-3.5 text-sm sm:text-[15px] text-[#4A4D46] leading-relaxed">
               <p>
-                <strong className="text-[#292B27]">{COMPANY_INFO.fullName}</strong> brings over{' '}
-                <strong className="text-[#343A24]">10+ years of hands-on industry experience</strong>{' '}
-                as civil contractors in Feroke, Kozhikode. Operating from our registered office at{' '}
-                {COMPANY_INFO.address.landmark}, Feroke, Calicut, we partner with homeowners,
-                commercial developers, and institutional EPC firms across Kerala.
+                <strong className="text-[#292B27]">KS Associates</strong> is a professional Civil Engineering and Surveying firm based in Feroke, Kozhikode, Kerala, with over{' '}
+                <strong className="text-[#343A24]">10 years of experience</strong> in delivering reliable engineering and surveying services.
               </p>
               <p>
-                By uniting <strong className="text-[#292B27]">Total Station &amp; DGPS land surveying</strong>{' '}
-                with <strong className="text-[#292B27]">CAD working-drawing planning and RCC structural construction</strong>,
-                we eliminate site discrepancies early—delivering durable residential villas, commercial
-                complexes, highway corridor surveys, and certified institutional subcontracts on schedule.
+                Since our establishment, we have successfully undertaken and executed various projects for Government departments, public sector organizations and private companies across Kerala and beyond.
+              </p>
+              <p>
+                We are committed to providing quality services through technical expertise, professional management, modern surveying techniques and a customer-focused approach.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-4 pt-5 border-t border-[#292B27]/10">
+            <div className="pt-5 border-t border-[#292B27]/10">
               <div>
                 <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">10+ Yrs</div>
                 <div className="ks-card__note">Construction &amp; Survey Experience</div>
-              </div>
-              <div>
-                <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">350 km</div>
-                <div className="ks-card__note">Highway &amp; Route Survey Scope</div>
-              </div>
-              <div>
-                <div className="font-numeric text-xl sm:text-2xl md:text-3xl text-[#343A24]">ISO Partner</div>
-                <div className="ks-card__note">Certified RCC Subcontracts</div>
               </div>
             </div>
 

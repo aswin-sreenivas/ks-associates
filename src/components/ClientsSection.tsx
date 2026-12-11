@@ -8,7 +8,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CLIENTS, ClientItem, ProjectItem } from '../data/company';
 import { ServiceCategory } from '../types/app';
 import { Icon } from './Icon';
-import { useCmsData } from '../context/CmsDataContext';
 import clientHandoverImg from '@/src/assets/images/client_site_handover_1796557233076.jpg';
 import clientHandoverWebp from '@/src/assets/optimized/client_site_handover.webp';
 
@@ -29,19 +28,10 @@ const SECTOR_TABS: ReadonlyArray<{ id: SectorFilter; label: string }> = [
   { id: 'Residential & Villas', label: 'Residential & Villas' },
 ];
 
-const SERVICE_MAP: Record<ClientItem['serviceLine'], ServiceCategory | undefined> = {
-  Construction: 'Construction',
-  Survey: 'Survey',
-  Integrated: undefined,
-};
-
 export const ClientsSection: React.FC<ClientsSectionProps> = ({
-  onOpenProjectModal,
-  onOpenContactModal,
   variant = 'default',
   bgClass = 'bg-white',
 }) => {
-  const { projects } = useCmsData();
   const [activeSector, setActiveSector] = useState<SectorFilter>('all');
   const [imageFailed, setImageFailed] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -82,11 +72,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
       ? [...filteredClients, ...filteredClients]
       : filteredClients;
   }, [filteredClients]);
-
-  const findLinkedProject = (projectId?: string): ProjectItem | undefined => {
-    if (!projectId) return undefined;
-    return projects.find((p) => p.id === projectId);
-  };
 
   const renderPasses = isHydrated ? [0, 1] : [0];
   const isWhiteSection = bgClass === 'bg-white' || bgClass === 'ks-section--white';
@@ -235,7 +220,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
               return (
                 <div key={passIndex} aria-hidden={isDuplicatePass} className="ks-marquee-group">
                   {trackClients.map((client, itemIdx) => {
-                    const linkedProject = findLinkedProject(client.linkedProjectId);
                     const isHiddenFromTab = isDuplicatePass || itemIdx >= filteredClients.length;
                     const displayIndex = (itemIdx % filteredClients.length) + 1;
                     return (
@@ -302,46 +286,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
                               {client.location}
                             </span>
                           </p>
-
-                          <div className="p-3 bg-[#F5F4EF]/70 rounded-[2px] border border-[#292B27]/10 text-xs">
-                            <p className="flex items-center gap-1.5 font-semibold text-[#343A24]">
-                              <Icon name="building" className="ks-icon ks-icon--gold" />
-                              <span className="truncate">{client.projectTitle}</span>
-                            </p>
-                            <p className="font-numeric text-[#7D6326] text-[11px] truncate">
-                              {client.deliverableMetric}
-                            </p>
-                          </div>
-
-                          <p className="ks-body-copy ks-clamp-2">{client.details}</p>
-                        </div>
-
-                        <div className="ks-card__footer">
-                          {linkedProject && onOpenProjectModal ? (
-                            <button
-                              type="button"
-                              tabIndex={isHiddenFromTab ? -1 : undefined}
-                              onClick={() => onOpenProjectModal(linkedProject)}
-                              className="ks-link-action"
-                            >
-                              Inspect Drawings
-                              <Icon name="arrow-right" />
-                            </button>
-                          ) : (
-                            <span className="ks-card__note">Client Record</span>
-                          )}
-
-                          {onOpenContactModal && (
-                            <button
-                              type="button"
-                              tabIndex={isHiddenFromTab ? -1 : undefined}
-                              onClick={() => onOpenContactModal(SERVICE_MAP[client.serviceLine])}
-                              className="ks-link-action ks-link-action--gold"
-                            >
-                              Enquire
-                              <Icon name="arrow-up-right" />
-                            </button>
-                          )}
                         </div>
                       </article>
                     );

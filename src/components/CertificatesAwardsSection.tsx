@@ -11,7 +11,7 @@ import {
 } from '../data/company';
 import { ServiceCategory } from '../types/app';
 import { useDialogBehavior } from '../hooks/useDialogBehavior';
-import { Icon, IconName } from './Icon';
+import { Icon } from './Icon';
 import { useCmsData } from '../context/CmsDataContext';
 
 interface CertificatesAwardsSectionProps {
@@ -20,14 +20,6 @@ interface CertificatesAwardsSectionProps {
 }
 
 type ShowcaseFilter = 'all' | 'award' | 'client';
-
-function getCategoryMeta(category: AwardCertificateItem['category']): {
-  label: string;
-  icon: IconName;
-} {
-  if (category === 'client') return { label: 'Client Partner', icon: 'building' };
-  return { label: 'Award & 2026 PDF', icon: 'award' };
-}
 
 export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps> = ({
   onOpenContactModal,
@@ -76,22 +68,20 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
     [scrollRecords]
   );
 
-  const filteredItems = useMemo(() => {
-    if (activeTab === 'all') return scrollRecords;
-    if (activeTab === 'award') {
-      return scrollRecords.filter(
-        (item) => item.category === 'award' || item.category === 'certificate'
-      );
-    }
-    return scrollRecords.filter((item) => item.category === 'client');
-  }, [scrollRecords, activeTab]);
+  const clientLogoItems = useMemo(
+    () => scrollRecords.filter((item) => item.category === 'client'),
+    [scrollRecords]
+  );
 
   const trackItems = useMemo(() => {
-    if (filteredItems.length === 1) {
-      return [...filteredItems, ...filteredItems, ...filteredItems, ...filteredItems];
+    if (clientLogoItems.length === 0) return [];
+    if (clientLogoItems.length <= 2) {
+      return [...clientLogoItems, ...clientLogoItems, ...clientLogoItems, ...clientLogoItems];
     }
-    return filteredItems.length <= 3 ? [...filteredItems, ...filteredItems] : filteredItems;
-  }, [filteredItems]);
+    return clientLogoItems.length <= 6
+      ? [...clientLogoItems, ...clientLogoItems]
+      : clientLogoItems;
+  }, [clientLogoItems]);
 
   const markImageFailed = (id: string) => {
     setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -173,7 +163,7 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
 
         <div
           className="marquee-viewport"
-          aria-label="Clients and awards showcase"
+          aria-label="Clients logo showcase"
         >
           <div
             aria-hidden="true"
@@ -185,7 +175,6 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
           />
 
           <div
-            key={activeTab}
             className={`${isHydrated ? 'marquee-track-long' : 'flex'} ${
               selectedRecord ? 'marquee-paused' : ''
             }`.trim()}
@@ -199,100 +188,51 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
                   className="ks-marquee-group"
                 >
                   {trackItems.map((item, itemIdx) => {
-                    const isHiddenFromTab = isDuplicatePass || itemIdx >= filteredItems.length;
-                    const meta = getCategoryMeta(item.category);
-                    const isLogo = item.mediaFit === 'contain';
-                    const isDocument = item.mediaFit === 'document';
+                    const isHiddenFromTab = isDuplicatePass || itemIdx >= clientLogoItems.length;
                     const hasMonogram = Boolean(item.monogram);
 
                     return (
-                      <article
+                      <button
                         key={`${passIndex}-${itemIdx}-${item.id}`}
+                        type="button"
                         aria-hidden={isHiddenFromTab}
-                        className="marquee-card ks-card ks-interactive-card ks-marquee-item"
+                        tabIndex={isHiddenFromTab ? -1 : undefined}
+                        aria-label={`${item.title} (${item.date})`}
+                        onClick={() => setSelectedRecord(item)}
+                        className="marquee-card group w-64 sm:w-72 md:w-80 shrink-0 bg-white border border-[#292B27]/12 rounded-[2px] overflow-hidden flex flex-col text-left hover:border-[#343A24] transition-colors focus-visible:outline-2 focus-visible:outline-[#343A24] focus-visible:outline-offset-2"
                       >
-                        <figure
-                          className={`ks-card__media ks-card__media--bordered ${
-                            isLogo ? 'ks-card__media--logo' : ''
-                          } ${isDocument ? 'ks-card__media--document' : ''}`.trim()}
-                        >
+                        <div className="w-full h-32 sm:h-36 md:h-40 px-6 py-5 flex items-center justify-center border-b border-[#292B27]/8 bg-white">
                           {hasMonogram ? (
-                            <div
-                              className={`ks-monogram-plate ${
-                                item.monogramTone === 'slate' ? 'ks-monogram-plate--slate' : ''
-                              }`}
-                            >
-                              <span className="ks-monogram-plate__badge">{item.monogram}</span>
-                              <span className="ks-monogram-plate__label">{item.title}</span>
-                            </div>
+                            <span className="ks-monogram-plate__badge">{item.monogram}</span>
                           ) : failedImages[item.id] ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-2">
-                              <Icon name={meta.icon} className="ks-icon ks-icon--xl ks-icon--gold" />
-                              <span className="text-xs font-medium text-[#DECA8D]">{item.domain}</span>
-                            </div>
+                            <Icon name="building" className="ks-icon ks-icon--xl ks-icon--gold" />
                           ) : (
-                            <picture className="block w-full h-full">
+                            <picture className="flex items-center justify-center w-full h-full">
                               {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
                               <img
                                 src={item.image}
-                                alt={item.imageAlt}
-                                width={880}
-                                height={550}
+                                alt={item.imageAlt || `${item.title} logo`}
+                                width={260}
+                                height={130}
                                 loading={isHydrated ? 'eager' : 'lazy'}
                                 decoding="async"
                                 referrerPolicy="no-referrer"
                                 onError={() => markImageFailed(item.id)}
-                                className={
-                                  isLogo
-                                    ? 'ks-card__img--contain'
-                                    : isDocument
-                                      ? 'ks-card__img--document'
-                                      : 'ks-card__img'
-                                }
+                                className="max-h-full max-w-full w-auto h-auto object-contain block"
                               />
                             </picture>
                           )}
-
-                          {!isLogo && !hasMonogram && (
-                            <figcaption className="ks-caption-scrim">
-                              <span className="ks-caption-label">
-                                <Icon name={meta.icon} className="ks-icon ks-icon--gold" />
-                                {meta.label}
-                              </span>
-                              <span className="font-numeric">{item.date}</span>
-                            </figcaption>
-                          )}
-                        </figure>
-
-                        <div className="ks-card__body">
-                          <p className="ks-card__meta ks-card__meta--split">
-                            <span className="font-semibold text-[#7D6326] truncate">
-                              {meta.label}
-                            </span>
-                            <span className="font-numeric shrink-0">{item.date}</span>
-                          </p>
-                          <h3 className="ks-card__title ks-clamp-2">{item.title}</h3>
-                          <p className="ks-body-copy ks-clamp-2">{item.summary}</p>
                         </div>
 
-                        <div className="ks-card__footer ks-card__footer--white">
-                          <div className="min-w-0">
-                            <span className="ks-issuer-name">{item.location}</span>
-                            {item.issuerNote && (
-                              <span className="ks-issuer-note">{item.issuerNote}</span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            tabIndex={isHiddenFromTab ? -1 : undefined}
-                            onClick={() => setSelectedRecord(item)}
-                            className="ks-link-action ks-stretched-trigger"
-                          >
-                            {item.pdfUrl ? 'Verify PDF' : 'Inspect'}
-                            <Icon name="arrow-right" />
-                          </button>
+                        <div className="px-5 py-3.5 sm:py-4 flex items-baseline justify-between gap-3 bg-[#F5F4EF]/60 flex-1 w-full">
+                          <span className="font-heading text-sm sm:text-[15px] font-semibold text-[#343A24] leading-snug line-clamp-2 group-hover:text-[#7D6326] transition-colors">
+                            {item.title}
+                          </span>
+                          <span className="font-numeric text-xs text-[#5E6057] shrink-0">
+                            {item.date}
+                          </span>
                         </div>
-                      </article>
+                      </button>
                     );
                   })}
                 </div>

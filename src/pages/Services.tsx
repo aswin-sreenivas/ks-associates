@@ -179,7 +179,7 @@ export const Services: React.FC<ServicesProps> = ({
               </blockquote>
 
               <p className="text-sm text-[#4A4D46] leading-relaxed">
-                Before architects place a room or civil contractors mobilize excavation, physical terrain and property lines must be verified without ambiguity. Our land surveying services in Kozhikode deliver Total Station surveying in Kerala, DGPS surveying services in Kerala, topographical and contour mapping, highway route surveys, pile and column setting-out, earthwork quantity calculation, and land development layouts.
+                Before architects place a room or civil contractors mobilize excavation, physical terrain and property lines must be verified without ambiguity. Our land surveying services in Kozhikode deliver Total Station surveying in Kerala, DGPS surveying services in Kerala, topographical and contour mapping, highway route surveys, pile and column setting-out, and land development layouts.
               </p>
 
               <div className="space-y-2 pt-1">
@@ -192,7 +192,6 @@ export const Services: React.FC<ServicesProps> = ({
                     'Road & Route Survey (DPR, Feasibility & Pipeline)',
                     'Satellite & Aerial Survey (GPS & MoEF Docs)',
                     'Setting Out (Pile, Column, Plot & Vertical)',
-                    'Earth Cutting, Filling & Quantity Calculation',
                     'As-Built Building Documentation & PMC Layout',
                   ].map((item, idx) => (
                     <li key={idx} className="flex items-center gap-2 p-2.5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8">
@@ -278,10 +277,9 @@ export const Services: React.FC<ServicesProps> = ({
 
               <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
                 <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Earthwork &amp; Specialized Surveys
+                  Specialized Surveys
                 </h3>
                 <ul className="space-y-1 leading-relaxed">
-                  <li>• Earth Cutting, Filling &amp; Quantity Calculation</li>
                   <li>• Underwater Bathymetric Surveys</li>
                 </ul>
               </div>
