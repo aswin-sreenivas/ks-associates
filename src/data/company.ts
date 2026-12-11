@@ -734,7 +734,6 @@ export interface ClientItem {
   clientName: string;
   contactPerson: string;
   sector:
-    | 'EPC & Institutional'
     | 'Commercial'
     | 'Infrastructure & Survey'
     | 'Residential & Villas';
@@ -755,7 +754,7 @@ export const CLIENTS: ClientItem[] = [
     id: 'selmec-epc',
     clientName: 'Selmec Engineering Construction',
     contactPerson: 'EPC Project Desk',
-    sector: 'EPC & Institutional',
+    sector: 'Residential & Villas',
     serviceLine: 'Construction',
     status: 'Certified 2026',
     location: 'Tuneri, Kozhikode',
@@ -816,7 +815,7 @@ export const CLIENTS: ClientItem[] = [
     id: 'pwd-kerala-works',
     clientName: 'Kerala Public Works Partners',
     contactPerson: 'Civil Works Coordination',
-    sector: 'EPC & Institutional',
+    sector: 'Commercial',
     serviceLine: 'Construction',
     status: 'Verified Record',
     location: 'Kozhikode, Kerala',
