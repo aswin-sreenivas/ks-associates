@@ -202,18 +202,13 @@ export const Projects: React.FC<ProjectsProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className={`ks-card__media ${project.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
-                      {project.mediaFit === 'contain' && (
-                        <img
-                          src={project.image}
-                          alt=""
-                          aria-hidden="true"
-                          loading={index === 0 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
-                        />
-                      )}
+                    <div
+                      className={`ks-card__media ${
+                        project.mediaFit === 'contain'
+                          ? 'bg-[radial-gradient(circle_at_center,#2B331E_0%,#181D11_100%)]'
+                          : ''
+                      }`}
+                    >
                       <picture className="relative z-10 block w-full h-full">
                         {project.thumbnailWebp && (
                           <source srcSet={project.thumbnailWebp} type="image/webp" />

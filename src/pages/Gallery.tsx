@@ -32,6 +32,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM__2__f20cb5ad.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.37_PM__2__f20cb5ad.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -43,6 +44,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM__1__001247a0.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.37_PM__1__001247a0.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -54,6 +56,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.36_PM_-_Copy_4e63e46a.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.36_PM_-_Copy_4e63e46a.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -65,6 +68,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.39_PM_0ec12ad2.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.39_PM_0ec12ad2.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -76,6 +80,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.40_PM_a8da0f83.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.40_PM_a8da0f83.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -87,6 +92,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.38_PM_6744ace9.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.38_PM_6744ace9.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -98,6 +104,7 @@ const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM_3f12b818.jpeg',
+    thumbnailWebp: '/assets/aistudio/thumbs/WhatsApp_Image_2026-12-11_at_4.47.37_PM_3f12b818.webp',
     mediaFit: 'cover',
     photoOnly: true,
   },
@@ -344,49 +351,41 @@ export const Gallery: React.FC<GalleryProps> = ({
               className={`ks-card ks-interactive-card group ${item.photoOnly ? 'self-start' : ''}`}
             >
               <div>
-                <figure className={`ks-card__media ${item.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
+                <figure
+                  className={`ks-card__media ${
+                    item.mediaFit === 'contain'
+                      ? 'bg-[radial-gradient(circle_at_center,#2B331E_0%,#181D11_100%)]'
+                      : ''
+                  }`}
+                >
                   {failedImages[item.id] ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white bg-[#242918] space-y-2">
                       <Icon name="layers" className="ks-icon ks-icon--xl ks-icon--gold" />
                       <span className="text-xs text-[#DECA8D]">{item.categoryLabel}</span>
                     </div>
                   ) : (
-                    <>
-                      {item.mediaFit === 'contain' && (
-                        <img
-                          src={item.image}
-                          alt=""
-                          aria-hidden="true"
-                          loading={index === 0 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
-                        />
-                      )}
-                      <picture className="relative z-10 block w-full h-full">
-                        {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
-                        <img
-                          src={item.image}
-                          alt={
-                            item.photoOnly
-                              ? `${item.categoryLabel} gallery photo ${index + 1} — K S Associates`
-                              : `${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`
-                          }
-                          width={item.mediaFit === 'contain' ? 720 : 880}
-                          height={item.mediaFit === 'contain' ? 1280 : 535}
-                          loading={index === 0 ? 'eager' : 'lazy'}
-                          fetchPriority={index === 0 ? 'high' : undefined}
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          onError={() => markImageFailed(item.id)}
-                          className={
-                            item.mediaFit === 'contain'
-                              ? 'ks-card__img--contain'
-                              : 'ks-card__img'
-                          }
-                        />
-                      </picture>
-                    </>
+                    <picture className="relative z-10 block w-full h-full">
+                      {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
+                      <img
+                        src={item.image}
+                        alt={
+                          item.photoOnly
+                            ? `${item.categoryLabel} gallery photo ${index + 1} — K S Associates`
+                            : `${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`
+                        }
+                        width={item.mediaFit === 'contain' ? 720 : 880}
+                        height={item.mediaFit === 'contain' ? 1280 : 535}
+                        loading={index < 3 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() => markImageFailed(item.id)}
+                        className={
+                          item.mediaFit === 'contain'
+                            ? 'ks-card__img--contain'
+                            : 'ks-card__img'
+                        }
+                      />
+                    </picture>
                   )}
 
                   {item.photoOnly ? (

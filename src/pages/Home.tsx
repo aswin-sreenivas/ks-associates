@@ -420,18 +420,13 @@ export const Home: React.FC<HomeProps> = ({
           <div className="ks-grid-2">
             {featuredProjects.map((project) => (
               <article key={project.id} className="ks-card ks-interactive-card">
-                <figure className={`ks-card__media ${project.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
-                  {project.mediaFit === 'contain' && (
-                    <img
-                      src={project.image}
-                      alt=""
-                      aria-hidden="true"
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45 pointer-events-none select-none"
-                    />
-                  )}
+                <figure
+                  className={`ks-card__media ${
+                    project.mediaFit === 'contain'
+                      ? 'bg-[radial-gradient(circle_at_center,#2B331E_0%,#181D11_100%)]'
+                      : ''
+                  }`}
+                >
                   <picture className="relative z-10 block w-full h-full">
                     {project.thumbnailWebp && <source srcSet={project.thumbnailWebp} type="image/webp" />}
                     <img
