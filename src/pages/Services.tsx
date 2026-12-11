@@ -246,7 +246,7 @@ export const Services: React.FC<ServicesProps> = ({
                 Before architects design a layout or contractors begin site work, physical terrain, property lines, and elevation contours must be verified without ambiguity. Our surveying practice in Kozhikode delivers precision Total Station, Satellite-Based Land Survey, GPS Survey, and GIS Mapping across Kerala.
               </p>
 
-              <div className="space-y-2 pt-1">
+              <div id="satellite-survey" className="scroll-mt-24 space-y-2 pt-1">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
                   Core &amp; Satellite Survey Disciplines:
                 </span>
@@ -288,51 +288,6 @@ export const Services: React.FC<ServicesProps> = ({
                 >
                   Explore Survey Projects
                 </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Comprehensive Our Services Directory Grid */}
-          <div className="p-6 sm:p-8 bg-white rounded-[2px] border border-[#292B27]/10 space-y-5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
-              Our Services Directory
-            </span>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-[#4A4D46]">
-              <div className="p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2">
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  1. Core Survey Services
-                </h3>
-                <ul className="space-y-1.5 leading-relaxed">
-                  <li>• Land Survey</li>
-                  <li>• Topographical Survey</li>
-                  <li>• Boundary Survey</li>
-                  <li>• Contour Survey</li>
-                  <li>• Total Station Survey</li>
-                </ul>
-              </div>
-
-              <div
-                id="satellite-survey"
-                className="scroll-mt-24 p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2"
-              >
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  2. Satellite Survey
-                </h3>
-                <ul className="space-y-1.5 leading-relaxed">
-                  <li>• Satellite-Based Land Survey</li>
-                  <li>• GPS Survey</li>
-                  <li>• GIS Mapping</li>
-                </ul>
-              </div>
-
-              <div className="p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2">
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  3. Construction Services
-                </h3>
-                <ul className="space-y-1.5 leading-relaxed">
-                  <li>• Commercial Construction</li>
-                  <li>• Residential Construction</li>
-                </ul>
               </div>
             </div>
           </div>
