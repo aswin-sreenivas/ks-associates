@@ -34,7 +34,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
   const [activeSector, setActiveSector] = useState<SectorFilter>('all');
   const [imageFailed, setImageFailed] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [isMarqueePaused, setIsMarqueePaused] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -186,16 +185,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
               );
             })}
           </div>
-
-          <button
-            type="button"
-            aria-pressed={isMarqueePaused}
-            onClick={() => setIsMarqueePaused((prev) => !prev)}
-            className="ks-pause-btn"
-          >
-            <Icon name={isMarqueePaused ? 'play' : 'pause'} className="ks-icon" />
-            <span>{isMarqueePaused ? 'Resume Showcase' : 'Pause Showcase'}</span>
-          </button>
         </div>
 
         <div className="marquee-viewport" aria-label="Client roster continuous showcase">
@@ -210,9 +199,7 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
 
           <div
             key={activeSector}
-            className={`${isHydrated ? 'marquee-track-slow' : 'flex'} ${
-              isMarqueePaused ? 'marquee-paused' : ''
-            }`.trim()}
+            className={isHydrated ? 'marquee-track-slow' : 'flex'}
           >
             {renderPasses.map((passIndex) => {
               const isDuplicatePass = passIndex === 1;
