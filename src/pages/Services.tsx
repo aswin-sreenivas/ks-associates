@@ -5,7 +5,6 @@
  */
 
 import React, { useEffect } from 'react';
-import { COMPANY_INFO, CREDENTIALS_DATA } from '../data/company';
 import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import constructionRccImg from '@/src/assets/images/ks_construction_rcc_1793621557021.jpg';
 import surveyingSiteImg from '@/src/assets/images/ks_surveying_site_1793621570744.jpg';
@@ -94,17 +93,6 @@ export const Services: React.FC<ServicesProps> = ({
                 </ul>
               </div>
 
-              {/* Subcontract Note */}
-              <div className="p-4 bg-white rounded-[2px] border border-[#292B27]/10 text-xs text-[#4A4D46] space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-[#343A24]">
-                  <Icon name="shield-check" className="ks-icon ks-icon--md ks-icon--gold" />
-                  <span>Documented Structural Subcontract</span>
-                </div>
-                <p>
-                  Subcontract structural execution on the &ldquo;{CREDENTIALS_DATA.certificate.project}&rdquo; (certificate issued by {CREDENTIALS_DATA.certificate.issuer}, an ISO 9001:2015 certified firm).
-                </p>
-              </div>
-
               <div className="pt-2 flex flex-wrap gap-3 items-center">
                 <button
                   type="button"
@@ -123,17 +111,6 @@ export const Services: React.FC<ServicesProps> = ({
                   className="ks-btn ks-btn--subtle"
                 >
                   View Structural Projects
-                </a>
-                <a
-                  href={getRoutePath('awards')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate('awards');
-                  }}
-                  className="ks-link-action"
-                >
-                  Subcontract Certificates
-                  <Icon name="arrow-right" />
                 </a>
               </div>
             </div>
@@ -244,12 +221,6 @@ export const Services: React.FC<ServicesProps> = ({
                   className="ks-btn ks-btn--subtle"
                 >
                   Explore Survey Projects
-                </a>
-                <a href={`tel:${COMPANY_INFO.phone}`} className="ks-btn ks-btn--subtle">
-                  <Icon name="phone" className="ks-icon ks-icon--gold" />
-                  <span>
-                    Call: <strong className="font-numeric">{COMPANY_INFO.displayPhone}</strong>
-                  </span>
                 </a>
               </div>
             </div>

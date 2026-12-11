@@ -38,7 +38,6 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
   const [selectedRecord, setSelectedRecord] = useState<AwardCertificateItem | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isHydrated, setIsHydrated] = useState(false);
-  const [isMarqueePaused, setIsMarqueePaused] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const modalTitleId = useId();
@@ -148,15 +147,6 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
               })}
             </div>
 
-            <button
-              type="button"
-              aria-pressed={isMarqueePaused}
-              onClick={() => setIsMarqueePaused((prev) => !prev)}
-              className="ks-pause-btn"
-            >
-              <Icon name={isMarqueePaused ? 'play' : 'pause'} className="ks-icon" />
-              <span>{isMarqueePaused ? 'Resume' : 'Pause'}</span>
-            </button>
           </div>
         </div>
 
@@ -197,7 +187,7 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
           <div
             key={activeTab}
             className={`${isHydrated ? 'marquee-track-long' : 'flex'} ${
-              selectedRecord || isMarqueePaused ? 'marquee-paused' : ''
+              selectedRecord ? 'marquee-paused' : ''
             }`.trim()}
           >
             {renderPasses.map((passIndex) => {
