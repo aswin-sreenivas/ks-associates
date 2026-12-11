@@ -38,7 +38,9 @@ export function buildBuiltInGalleryItems(projects: readonly ProjectItem[]): Gall
     for (let idx = 0; idx < project.drawings.length; idx += 1) {
       const drawing = project.drawings[idx];
       const isFieldProject =
-        project.id === 'govt-iti-tuneri' || project.id === 'hyderabad-road-survey';
+        project.id === 'govt-iti-tuneri' ||
+        project.id === 'hyderabad-road-survey' ||
+        project.id === 'vadakara-road-survey';
 
       let category: Exclude<GalleryCategory, 'all'> = 'elevations';
       let categoryLabel = '3D Elevation';

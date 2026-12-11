@@ -346,13 +346,12 @@ export const PROJECTS: ProjectItem[] = [
       engagementScope: 'Total Station & DGPS Route Alignment, Cross-Sections & Quantity Estimation',
     },
     verified: true,
-    image: ksSurveyingSiteImg,
-    thumbnailWebp: ksSurveyingSiteWebp,
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
     drawings: [
       {
         label: 'Total Station & DGPS Fieldwork',
         type: 'exterior',
-        image: ksSurveyingSiteImg,
+        image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
         caption: 'Field control point establishment, centreline alignment, and topographic profiling.',
       },
     ],
@@ -363,6 +362,38 @@ export const PROJECTS: ProjectItem[] = [
     ],
     description:
       'High-precision corridor alignment, topographic profiling, and benchmark establishment across 350 km of highway and arterial road infrastructure.',
+  },
+  {
+    id: 'vadakara-road-survey',
+    title: 'National Highway & Corridor Route Survey',
+    projectType: 'Road Survey & Works',
+    category: 'survey',
+    status: 'Upcoming',
+    location: 'Vadakara, Kozhikode, Kerala',
+    client: {
+      name: 'Elitepath Infrastructure Partners',
+      contactPerson: 'Highway Survey Lead',
+      sector: 'Infrastructure & Corridor Engineering',
+      engagementScope: 'Total Station & DGPS Route Alignment, Cross-Sections & Quantity Estimation',
+    },
+    verified: true,
+    image: ksSurveyingSiteImg,
+    thumbnailWebp: ksSurveyingSiteWebp,
+    drawings: [
+      {
+        label: 'Total Station & DGPS Fieldwork',
+        type: 'exterior',
+        image: ksSurveyingSiteImg,
+        caption: 'Field control point establishment, centreline alignment, and topographic profiling.',
+      },
+    ],
+    totalArea: '2 km Corridor',
+    availableMaterials: [
+      'DGPS Primary Control Network',
+      'L-Section & Cross-Section Profiles',
+    ],
+    description:
+      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 2 km of highway and arterial road infrastructure.',
   },
   {
     id: 'chungam-apartment',
