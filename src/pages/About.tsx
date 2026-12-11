@@ -13,8 +13,6 @@ import constructionRccImg from '@/src/assets/images/ks_construction_rcc_17936215
 import heroImg1Webp from '@/src/assets/optimized/ks_hero_render.webp';
 import heroImg1MobileWebp from '@/src/assets/optimized/ks_hero_render_mobile.webp';
 import constructionRccWebp from '@/src/assets/optimized/ks_construction_rcc.webp';
-import shajahanPortraitWebp from '@/src/assets/optimized/shajahan_portrait.webp';
-import farhadPortraitWebp from '@/src/assets/optimized/farhad_portrait.webp';
 import { Icon } from '../components/Icon';
 
 interface AboutProps {
@@ -50,16 +48,15 @@ export const About: React.FC<AboutProps> = ({
           <article aria-labelledby="director-heading" className="ks-leader-card h-full">
             <figure className="ks-leader-portrait sm:w-32">
               <picture className="block w-full h-full">
-                <source srcSet={shajahanPortraitWebp} type="image/webp" />
                 <img
-                  src="/assets/aistudio/Shajahan_P_428b0c92.jpeg"
+                  src="/assets/aistudio/WhatsApp_Image_2026-12-11_at_5.18.53_PM_8bb4eae9.jpeg"
                   alt="Shajahan P, Managing Director at K S Associates in Feroke"
-                  width={960}
-                  height={1280}
+                  width={1200}
+                  height={1450}
                   loading="eager"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="object-[50%_28%] scale-[2.05] origin-[50%_34%]"
+                  className="object-cover object-top"
                 />
               </picture>
             </figure>
@@ -87,16 +84,15 @@ export const About: React.FC<AboutProps> = ({
           <article aria-labelledby="manager-heading" className="ks-leader-card h-full">
             <figure className="ks-leader-portrait sm:w-32">
               <picture className="block w-full h-full">
-                <source srcSet={farhadPortraitWebp} type="image/webp" />
                 <img
-                  src="/assets/aistudio/WhatsApp_Image_2026-12-02_at_7.24.56_PM__1__b0ee4726.jpeg"
+                  src="/assets/aistudio/WhatsApp_Image_2026-12-11_at_5.18.53_PM__1__e346c233.jpeg"
                   alt="Farhad P, General Manager at K S Associates in Feroke"
-                  width={3024}
-                  height={4032}
+                  width={1200}
+                  height={1450}
                   loading="eager"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="object-[50%_22%] scale-[1.45] origin-[50%_26%]"
+                  className="object-cover object-top"
                 />
               </picture>
             </figure>

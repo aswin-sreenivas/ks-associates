@@ -22,6 +22,12 @@ interface AwardsProps {
 
 type AwardsFilter = 'all' | 'award' | 'certificate' | 'testimonial';
 
+const HIDDEN_FROM_ALL_RECORDS_IDS = new Set<string>([
+  'pwd-kerala-empanelment',
+  'testimonial-selmec-epc',
+  'testimonial-royal-group',
+]);
+
 function getRecordMeta(category: AwardCertificateItem['category']): {
   label: string;
   icon: IconName;
@@ -41,20 +47,25 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
 
   useDialogBehavior(Boolean(selectedRecord), () => setSelectedRecord(null), modalRef);
 
+  const allRecords = useMemo(
+    () => awards.filter((item) => !HIDDEN_FROM_ALL_RECORDS_IDS.has(item.id)),
+    [awards]
+  );
+
   const counts = useMemo(
     () => ({
-      all: awards.length,
+      all: allRecords.length,
       award: awards.filter((i) => i.category === 'award').length,
       certificate: awards.filter((i) => i.category === 'certificate').length,
       testimonial: awards.filter((i) => i.category === 'testimonial').length,
     }),
-    [awards]
+    [allRecords, awards]
   );
 
   const filteredRecords = useMemo(() => {
-    if (activeFilter === 'all') return awards;
+    if (activeFilter === 'all') return allRecords;
     return awards.filter((item) => item.category === activeFilter);
-  }, [awards, activeFilter]);
+  }, [allRecords, awards, activeFilter]);
 
   const markImageFailed = (id: string) => {
     setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -110,7 +121,6 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
               { id: 'all' as const, label: 'All Records', count: counts.all },
               { id: 'award' as const, label: 'Awards', count: counts.award },
               { id: 'certificate' as const, label: 'Certificates', count: counts.certificate },
-              { id: 'testimonial' as const, label: 'Testimonials', count: counts.testimonial },
             ].map((tab) => {
               const isActive = activeFilter === tab.id;
               return (

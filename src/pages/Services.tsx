@@ -246,24 +246,42 @@ export const Services: React.FC<ServicesProps> = ({
                 Before architects design a layout or contractors begin site work, physical terrain, property lines, and elevation contours must be verified without ambiguity. Our surveying practice in Kozhikode delivers precision Total Station, Satellite-Based Land Survey, GPS Survey, and GIS Mapping across Kerala.
               </p>
 
-              <div id="satellite-survey" className="scroll-mt-24 space-y-2 pt-1">
+              <div id="satellite-survey" className="scroll-mt-24 space-y-2.5 pt-1">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
-                  Core &amp; Satellite Survey Disciplines:
+                  Key Survey Services:
                 </span>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#292B27]">
+                <ul className="space-y-2.5 text-xs text-[#292B27]">
                   {[
-                    'Land Survey',
-                    'Topographical Survey',
-                    'Boundary Survey',
-                    'Contour Survey',
-                    'Total Station Survey',
-                    'Satellite-Based Land Survey',
-                    'GPS Survey',
-                    'GIS Mapping',
+                    {
+                      title: 'Digital & Topographical Surveys',
+                      detail:
+                        'Topographical and contour surveys, boundary surveys, and property surveys for builders, flat promoters, and architects.',
+                    },
+                    {
+                      title: 'Road & Route Surveys',
+                      detail:
+                        'Road surveys, DPR preparation, road quantity estimation, and canal, pipeline, water supply, or sewerage route surveys.',
+                    },
+                    {
+                      title: 'Satellite & GPS Surveys',
+                      detail:
+                        'Satellite surveys, GPS control point marking, and Google Map site location.',
+                    },
+                    {
+                      title: 'Setting Out & As-Built Documentation',
+                      detail:
+                        'Marking pile, column, or plot points, vertical checking/setting out, as-built building documentation, and earth cutting, filling, and quantity calculations.',
+                    },
                   ].map((item) => (
-                    <li key={item} className="flex items-center gap-2 p-2.5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8">
-                      <Icon name="check-circle" className="ks-icon ks-icon--gold" />
-                      <span>{item}</span>
+                    <li
+                      key={item.title}
+                      className="flex items-start gap-2.5 p-3 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8"
+                    >
+                      <Icon name="check-circle" className="ks-icon ks-icon--gold mt-0.5 shrink-0" />
+                      <div className="leading-relaxed">
+                        <strong className="text-[#343A24] font-semibold">{item.title}:</strong>{' '}
+                        <span className="text-[#4A4D46]">{item.detail}</span>
+                      </div>
                     </li>
                   ))}
                 </ul>

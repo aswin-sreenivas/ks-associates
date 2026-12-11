@@ -338,7 +338,7 @@ export const PROJECTS: ProjectItem[] = [
     title: 'National Highway & Corridor Route Survey',
     projectType: 'Road Survey & Works',
     category: 'survey',
-    status: 'Completed',
+    status: 'Upcoming',
     location: 'Hyderabad Corridor, Telangana & Kerala',
     client: {
       name: 'Elitepath Infrastructure Partners',
@@ -348,7 +348,6 @@ export const PROJECTS: ProjectItem[] = [
     },
     verified: true,
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
-    mediaFit: 'contain',
     drawings: [
       {
         label: 'Total Station & DGPS Fieldwork',
@@ -357,20 +356,20 @@ export const PROJECTS: ProjectItem[] = [
         caption: 'Field control point establishment, centreline alignment, and topographic profiling.',
       },
     ],
-    totalArea: '350 km Corridor',
+    totalArea: '3350 km Corridor',
     availableMaterials: [
       'DGPS Primary Control Network',
       'L-Section & Cross-Section Profiles',
     ],
     description:
-      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 350 km of highway and arterial road infrastructure.',
+      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 3350 km of highway and arterial road infrastructure.',
   },
   {
     id: 'vadakara-road-survey',
     title: 'National Highway & Corridor Route Survey',
     projectType: 'Road Survey & Works',
     category: 'survey',
-    status: 'Upcoming',
+    status: 'Completed',
     location: 'Vadakara, Kozhikode, Kerala',
     client: {
       name: 'Elitepath Infrastructure Partners',

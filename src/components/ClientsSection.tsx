@@ -56,19 +56,28 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
     return () => observer.disconnect();
   }, [isHydrated]);
 
+  const logoClients = useMemo(
+    () => CLIENTS.filter((client) => Boolean(client.logo) && client.id !== 'selmec-epc'),
+    []
+  );
+
   const filteredClients = useMemo(() => {
-    if (activeSector === 'all') return CLIENTS;
-    return CLIENTS.filter((client) => client.sector === activeSector);
-  }, [activeSector]);
+    if (activeSector === 'all') return logoClients;
+    return logoClients.filter((client) => client.sector === activeSector);
+  }, [activeSector, logoClients]);
 
   const trackClients = useMemo(() => {
     if (filteredClients.length === 0) return [];
     if (filteredClients.length === 1) {
-      return [...filteredClients, ...filteredClients, ...filteredClients, ...filteredClients];
+      return Array.from({ length: 6 }, () => filteredClients[0]);
     }
-    return filteredClients.length <= 3
-      ? [...filteredClients, ...filteredClients]
-      : filteredClients;
+    if (filteredClients.length === 2) {
+      return [...filteredClients, ...filteredClients, ...filteredClients];
+    }
+    if (filteredClients.length <= 4) {
+      return [...filteredClients, ...filteredClients];
+    }
+    return filteredClients;
   }, [filteredClients]);
 
   const renderPasses = isHydrated ? [0, 1] : [0];
@@ -148,13 +157,10 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
         ) : (
           <div className="ks-section-head">
             <div className="ks-section-head__copy">
-              <span className="ks-kicker">Client Roster &amp; Engagements</span>
+              <span className="ks-kicker">Client Roster &amp; Partnerships</span>
               <h2 id="clients-heading" className="ks-heading-lg">
-                Client Names &amp; Project Details
+                Our Clients
               </h2>
-              <p className="ks-lead">
-                Verified institutional contractors, commercial developers, infrastructure partners, and residential clients served by K S Associates.
-              </p>
             </div>
           </div>
         )}
@@ -168,8 +174,8 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
             {SECTOR_TABS.map((tab) => {
               const count =
                 tab.id === 'all'
-                  ? CLIENTS.length
-                  : CLIENTS.filter((c) => c.sector === tab.id).length;
+                  ? logoClients.length
+                  : logoClients.filter((c) => c.sector === tab.id).length;
               const isActive = activeSector === tab.id;
               return (
                 <button
@@ -207,85 +213,27 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
                 <div key={passIndex} aria-hidden={isDuplicatePass} className="ks-marquee-group">
                   {trackClients.map((client, itemIdx) => {
                     const isHiddenFromTab = isDuplicatePass || itemIdx >= filteredClients.length;
-                    const displayIndex = (itemIdx % filteredClients.length) + 1;
                     return (
-                      <article
+                      <div
                         key={`${passIndex}-${itemIdx}-${client.id}`}
                         aria-hidden={isHiddenFromTab}
-                        className={`marquee-card ks-card ks-marquee-item ${
-                          isWhiteSection ? 'ks-card--ivory' : ''
-                        }`}
+                        className="marquee-card shrink-0 w-56 sm:w-64 h-28 sm:h-32 bg-white border border-[#292B27]/12 rounded-[2px] overflow-hidden flex items-center justify-center p-4 sm:p-5 hover:border-[#343A24] transition-colors"
                       >
-                        <div className="ks-card__body">
-                          <div className="ks-card__head-row">
-                            <span className="ks-card__type">
-                              <strong className="font-numeric text-[#343A24] mr-2">
-                                {String(displayIndex).padStart(2, '0')}
-                              </strong>
-                              {client.sector}
-                            </span>
-                            <span className="ks-card__note">{client.status}</span>
-                          </div>
-
-                          {(client.logo || client.monogram) && (
-                            <div className="h-14 w-full bg-white border border-[#292B27]/10 rounded-[2px] px-3 py-2 flex items-center justify-between gap-3">
-                              {client.logo ? (
-                                <picture className="flex items-center">
-                                  {client.logoWebp && (
-                                    <source srcSet={client.logoWebp} type="image/webp" />
-                                  )}
-                                  <img
-                                    src={client.logo}
-                                    alt={`${client.clientName} logo`}
-                                    width={160}
-                                    height={40}
-                                    loading={isHydrated ? 'eager' : 'lazy'}
-                                    decoding="async"
-                                    className="max-h-10 max-w-[160px] w-auto object-contain"
-                                  />
-                                </picture>
-                              ) : (
-                                <div className="flex items-center gap-2.5">
-                                  <span className="w-9 h-9 rounded-[2px] bg-[#343A24] text-[#C6A65B] font-fancy text-sm font-bold flex items-center justify-center border border-[#C6A65B]/40">
-                                    {client.monogram}
-                                  </span>
-                                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#343A24]">
-                                    Verified Client
-                                  </span>
-                                </div>
-                              )}
-                              <span className="text-[11px] font-medium text-[#7D6326] shrink-0">
-                                {client.serviceLine}
-                              </span>
-                            </div>
+                        <picture className="w-full h-full flex items-center justify-center">
+                          {client.logoWebp && (
+                            <source srcSet={client.logoWebp} type="image/webp" />
                           )}
-
-                          <h3 className="ks-card__title ks-clamp-2">{client.clientName}</h3>
-
-                          <p className="ks-card__meta">
-                            <span className="inline-flex items-center gap-1">
-                              <Icon name="user-check" className="ks-icon ks-icon--accent" />
-                              {client.contactPerson}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Icon name="map-pin" className="ks-icon ks-icon--accent" />
-                              {client.location}
-                            </span>
-                          </p>
-
-                          <div className="p-3 bg-[#F5F4EF]/70 rounded-[2px] border border-[#292B27]/10 text-xs space-y-0.5">
-                            <p className="flex items-center gap-1.5 font-semibold text-[#343A24]">
-                              <Icon name="building" className="ks-icon ks-icon--gold" />
-                              <span className="truncate">{client.projectTitle}</span>
-                            </p>
-                            <p className="font-numeric text-[#7D6326] text-[11px] truncate">
-                              {client.deliverableMetric}
-                            </p>
-                          </div>
-
-                          <p className="ks-body-copy ks-clamp-2">{client.details}</p>
-                        </div>
-                      </article>
+                          <img
+                            src={client.logo}
+                            alt={`${client.clientName} logo`}
+                            width={220}
+                            height={96}
+                            loading={isHydrated ? 'eager' : 'lazy'}
+                            decoding="async"
+                            className="max-h-20 sm:max-h-24 max-w-full w-auto h-auto object-contain"
+                          />
+                        </picture>
+                      </div>
                     );
                   })}
                 </div>

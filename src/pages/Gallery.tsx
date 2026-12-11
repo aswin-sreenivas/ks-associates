@@ -4,13 +4,12 @@
  * K S Associates – Architectural Elevations, CAD Drawings & Field Work Gallery
  */
 
-import React, { useEffect, useMemo, useRef, useState, useId } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ProjectItem } from '../data/company';
 import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { Icon } from '../components/Icon';
-import { useCmsData } from '../context/CmsDataContext';
-import { GalleryCategory } from '../utils/galleryData';
+import { GalleryItem } from '../utils/galleryData';
 
 interface GalleryProps {
   onNavigate: (page: PageRoute, hashSection?: string) => void;
@@ -18,32 +17,228 @@ interface GalleryProps {
   onOpenContactModal: (service?: ServiceCategory) => void;
 }
 
+type GalleryTabFilter = 'all' | 'construction' | 'survey';
+
+interface GalleryViewItem extends GalleryItem {
+  photoOnly?: boolean;
+}
+
+const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
+  {
+    id: 'construction-photo-01',
+    title: 'Construction Photo 1',
+    category: 'elevations',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM__2__f20cb5ad.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-02',
+    title: 'Construction Photo 2',
+    category: 'elevations',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM__1__001247a0.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-03',
+    title: 'Construction Photo 3',
+    category: 'fieldwork',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.36_PM_-_Copy_4e63e46a.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-04',
+    title: 'Construction Photo 4',
+    category: 'fieldwork',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.39_PM_0ec12ad2.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-05',
+    title: 'Construction Photo 5',
+    category: 'fieldwork',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.40_PM_a8da0f83.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-06',
+    title: 'Construction Photo 6',
+    category: 'fieldwork',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.38_PM_6744ace9.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+  {
+    id: 'construction-photo-07',
+    title: 'Construction Photo 7',
+    category: 'fieldwork',
+    categoryLabel: 'Construction',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.47.37_PM_3f12b818.jpeg',
+    mediaFit: 'cover',
+    photoOnly: true,
+  },
+];
+
+const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
+  {
+    id: 'survey-field-01',
+    title: 'Survey Photo 1',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.33_PM_bcd47f3e.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-02',
+    title: 'Survey Photo 2',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.35_PM_420481bd.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-03',
+    title: 'Survey Photo 3',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.32_PM_b7eaf091.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-04',
+    title: 'Survey Photo 4',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.31_PM__1__70f6c785.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-05',
+    title: 'Survey Photo 5',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.31_PM_b87b480b.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-06',
+    title: 'Survey Photo 6',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.30_PM_2c575edd.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-07',
+    title: 'Survey Photo 7',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.29_PM_d6369834.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-08',
+    title: 'Survey Photo 8',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.27_PM_35ca1b33.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-09',
+    title: 'Survey Photo 9',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.28_PM_ab2131f8.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+  {
+    id: 'survey-field-10',
+    title: 'Survey Photo 10',
+    category: 'fieldwork',
+    categoryLabel: 'Survey',
+    location: '',
+    caption: '',
+    image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
+    mediaFit: 'contain',
+    photoOnly: true,
+  },
+];
+
 export const Gallery: React.FC<GalleryProps> = ({
   onNavigate,
-  onOpenProjectModal,
   onOpenContactModal,
 }) => {
-  const { galleryItems: allItems, projects } = useCmsData();
-  const [activeCategory, setActiveCategory] = useState<GalleryCategory>('all');
+  const [activeCategory, setActiveCategory] = useState<GalleryTabFilter>('all');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const modalRef = useRef<HTMLDivElement>(null);
-  const modalTitleId = useId();
 
   const filteredItems = useMemo(() => {
-    if (activeCategory === 'all') return allItems;
-    return allItems.filter((item) => item.category === activeCategory);
-  }, [allItems, activeCategory]);
+    if (activeCategory === 'survey') return SURVEY_GALLERY_ITEMS;
+    if (activeCategory === 'construction') return CONSTRUCTION_GALLERY_ITEMS;
+    return [...CONSTRUCTION_GALLERY_ITEMS, ...SURVEY_GALLERY_ITEMS];
+  }, [activeCategory]);
 
   const counts = useMemo(
     () => ({
-      all: allItems.length,
-      elevations: allItems.filter((i) => i.category === 'elevations').length,
-      plans: allItems.filter((i) => i.category === 'plans').length,
-      fieldwork: allItems.filter((i) => i.category === 'fieldwork').length,
+      all: CONSTRUCTION_GALLERY_ITEMS.length + SURVEY_GALLERY_ITEMS.length,
+      construction: CONSTRUCTION_GALLERY_ITEMS.length,
+      survey: SURVEY_GALLERY_ITEMS.length,
     }),
-    [allItems]
+    []
   );
 
   const selectedItem = selectedIndex !== null ? filteredItems[selectedIndex] ?? null : null;
@@ -87,16 +282,6 @@ export const Gallery: React.FC<GalleryProps> = ({
     setSelectedIndex(index);
   };
 
-  const handleOpenRelatedProject = (projectId?: string) => {
-    if (!projectId) return;
-    const matched = projects.find((p) => p.id === projectId);
-    if (matched) {
-      setSelectedIndex(null);
-      setZoomScale(1);
-      onOpenProjectModal(matched);
-    }
-  };
-
   return (
     <div className="ks-page-wrap">
       <section className="ks-page-header mb-12">
@@ -123,9 +308,8 @@ export const Gallery: React.FC<GalleryProps> = ({
           >
             {[
               { id: 'all' as const, label: 'All Visuals', count: counts.all },
-              { id: 'elevations' as const, label: '3D Elevations', count: counts.elevations },
-              { id: 'plans' as const, label: 'CAD & Site Plans', count: counts.plans },
-              { id: 'fieldwork' as const, label: 'Site & Survey', count: counts.fieldwork },
+              { id: 'construction' as const, label: 'Construction', count: counts.construction },
+              { id: 'survey' as const, label: 'Survey', count: counts.survey },
             ].map((tab) => {
               const isActive = activeCategory === tab.id;
               return (
@@ -155,7 +339,10 @@ export const Gallery: React.FC<GalleryProps> = ({
         {/* Gallery Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {filteredItems.map((item, index) => (
-            <article key={item.id} className="ks-card ks-interactive-card group">
+            <article
+              key={item.id}
+              className={`ks-card ks-interactive-card group ${item.photoOnly ? 'self-start' : ''}`}
+            >
               <div>
                 <figure className={`ks-card__media ${item.mediaFit === 'contain' ? 'bg-[#1D2214]' : ''}`}>
                   {failedImages[item.id] ? (
@@ -180,7 +367,11 @@ export const Gallery: React.FC<GalleryProps> = ({
                         {item.thumbnailWebp && <source srcSet={item.thumbnailWebp} type="image/webp" />}
                         <img
                           src={item.image}
-                          alt={`${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`}
+                          alt={
+                            item.photoOnly
+                              ? `${item.categoryLabel} gallery photo ${index + 1} — K S Associates`
+                              : `${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`
+                          }
                           width={item.mediaFit === 'contain' ? 720 : 880}
                           height={item.mediaFit === 'contain' ? 1280 : 535}
                           loading={index === 0 ? 'eager' : 'lazy'}
@@ -198,36 +389,54 @@ export const Gallery: React.FC<GalleryProps> = ({
                     </>
                   )}
 
-                  <div className="absolute inset-0 z-20 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
-                    <span className="px-3.5 py-1.5 bg-[#343A24] text-[#C6A65B] rounded-[2px] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border border-[#C6A65B]/40">
-                      <Icon name="zoom-in" />
-                      <span>Open Viewer</span>
-                    </span>
-                  </div>
+                  {item.photoOnly ? (
+                    <button
+                      type="button"
+                      onClick={() => openItem(index)}
+                      aria-label={`Open ${item.categoryLabel.toLowerCase()} photo ${index + 1}`}
+                      className="ks-stretched-trigger absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 flex items-center justify-center cursor-pointer"
+                    >
+                      <span className="px-3.5 py-1.5 bg-[#343A24] text-[#C6A65B] rounded-[2px] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border border-[#C6A65B]/40">
+                        <Icon name="zoom-in" />
+                        <span>View Photo</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="absolute inset-0 z-20 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+                      <span className="px-3.5 py-1.5 bg-[#343A24] text-[#C6A65B] rounded-[2px] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border border-[#C6A65B]/40">
+                        <Icon name="zoom-in" />
+                        <span>Open Viewer</span>
+                      </span>
+                    </div>
+                  )}
                 </figure>
 
-                <div className="ks-card__body">
-                  <p className="ks-card__meta">
-                    <span className="ks-card__type">{item.categoryLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate">{item.location}</span>
-                  </p>
-                  <h2 className="ks-card__title">{item.title}</h2>
-                  <p className="ks-body-copy ks-clamp-2">{item.caption}</p>
-                </div>
+                {!item.photoOnly && (
+                  <div className="ks-card__body">
+                    <p className="ks-card__meta">
+                      <span className="ks-card__type">{item.categoryLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{item.location}</span>
+                    </p>
+                    <h2 className="ks-card__title">{item.title}</h2>
+                    <p className="ks-body-copy ks-clamp-2">{item.caption}</p>
+                  </div>
+                )}
               </div>
 
-              <div className="ks-card__footer">
-                <span className="ks-card__note">Click to inspect full plate</span>
-                <button
-                  type="button"
-                  onClick={() => openItem(index)}
-                  className="ks-link-action ks-stretched-trigger"
-                >
-                  View Image
-                  <Icon name="arrow-right" />
-                </button>
-              </div>
+              {!item.photoOnly && (
+                <div className="ks-card__footer">
+                  <span className="ks-card__note">Click to inspect full plate</span>
+                  <button
+                    type="button"
+                    onClick={() => openItem(index)}
+                    className="ks-link-action ks-stretched-trigger"
+                  >
+                    View Image
+                    <Icon name="arrow-right" />
+                  </button>
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -277,7 +486,7 @@ export const Gallery: React.FC<GalleryProps> = ({
             ref={modalRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby={modalTitleId}
+            aria-label={`${selectedItem.categoryLabel} photo viewer`}
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-5xl bg-white rounded-[3px] border border-[#292B27]/20 shadow-2xl overflow-hidden focus:outline-none"
@@ -359,14 +568,24 @@ export const Gallery: React.FC<GalleryProps> = ({
             </div>
 
             {/* Image Canvas */}
-            <div className="bg-[#1C2014] max-h-[65vh] overflow-auto flex items-center justify-center p-3 sm:p-6">
+            <div
+              className={`bg-[#1C2014] overflow-auto flex items-center justify-center p-3 sm:p-6 ${
+                selectedItem.photoOnly ? 'max-h-[82vh]' : 'max-h-[65vh]'
+              }`}
+            >
               <img
                 src={selectedItem.image}
-                alt={selectedItem.title}
+                alt={
+                  selectedItem.photoOnly
+                    ? `${selectedItem.categoryLabel} photo ${selectedIndex + 1}`
+                    : selectedItem.title
+                }
                 width={1600}
                 height={972}
                 referrerPolicy="no-referrer"
-                className={`max-h-[58vh] w-auto object-contain origin-center transition-transform duration-150 ${
+                className={`${
+                  selectedItem.photoOnly ? 'max-h-[75vh]' : 'max-h-[58vh]'
+                } w-auto object-contain origin-center transition-transform duration-150 ${
                   zoomScale === 1
                     ? 'scale-100'
                     : zoomScale === 1.5
@@ -379,37 +598,29 @@ export const Gallery: React.FC<GalleryProps> = ({
             </div>
 
             {/* Caption & Actions Footer */}
-            <div className="p-5 sm:p-6 bg-[#F5F4EF] border-t border-[#292B27]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <h2 id={modalTitleId} className="text-lg sm:text-xl font-heading font-semibold text-[#292B27]">
-                  {selectedItem.title}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#4A4D46]">{selectedItem.caption}</p>
-              </div>
+            {!selectedItem.photoOnly && (
+              <div className="p-5 sm:p-6 bg-[#F5F4EF] border-t border-[#292B27]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-heading font-semibold text-[#292B27]">
+                    {selectedItem.title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#4A4D46]">{selectedItem.caption}</p>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {selectedItem.linkedProjectId && (
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => handleOpenRelatedProject(selectedItem.linkedProjectId)}
-                    className="ks-btn ks-btn--olive"
+                    onClick={() => {
+                      setSelectedIndex(null);
+                      setZoomScale(1);
+                    }}
+                    className="ks-btn ks-btn--subtle"
                   >
-                    Open Project Details
-                    <Icon name="arrow-right" />
+                    Close
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedIndex(null);
-                    setZoomScale(1);
-                  }}
-                  className="ks-btn ks-btn--subtle"
-                >
-                  Close
-                </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
