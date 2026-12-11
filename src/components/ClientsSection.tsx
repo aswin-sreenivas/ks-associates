@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CLIENTS, ClientItem, ProjectItem } from '../data/company';
+import { CLIENTS, ProjectItem } from '../data/company';
 import { ServiceCategory } from '../types/app';
 import { Icon } from './Icon';
 import clientHandoverImg from '@/src/assets/images/client_site_handover_1796557233076.jpg';
@@ -18,20 +18,10 @@ interface ClientsSectionProps {
   bgClass?: string;
 }
 
-type SectorFilter = 'all' | ClientItem['sector'];
-
-const SECTOR_TABS: ReadonlyArray<{ id: SectorFilter; label: string }> = [
-  { id: 'all', label: 'All Clients' },
-  { id: 'Commercial', label: 'Commercial' },
-  { id: 'Infrastructure & Survey', label: 'Infrastructure & Survey' },
-  { id: 'Residential & Villas', label: 'Residential & Villas' },
-];
-
 export const ClientsSection: React.FC<ClientsSectionProps> = ({
   variant = 'default',
   bgClass = 'bg-white',
 }) => {
-  const [activeSector, setActiveSector] = useState<SectorFilter>('all');
   const [imageFailed, setImageFailed] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
@@ -61,24 +51,19 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
     []
   );
 
-  const filteredClients = useMemo(() => {
-    if (activeSector === 'all') return logoClients;
-    return logoClients.filter((client) => client.sector === activeSector);
-  }, [activeSector, logoClients]);
-
   const trackClients = useMemo(() => {
-    if (filteredClients.length === 0) return [];
-    if (filteredClients.length === 1) {
-      return Array.from({ length: 6 }, () => filteredClients[0]);
+    if (logoClients.length === 0) return [];
+    if (logoClients.length === 1) {
+      return Array.from({ length: 6 }, () => logoClients[0]);
     }
-    if (filteredClients.length === 2) {
-      return [...filteredClients, ...filteredClients, ...filteredClients];
+    if (logoClients.length === 2) {
+      return [...logoClients, ...logoClients, ...logoClients];
     }
-    if (filteredClients.length <= 4) {
-      return [...filteredClients, ...filteredClients];
+    if (logoClients.length <= 4) {
+      return [...logoClients, ...logoClients];
     }
-    return filteredClients;
-  }, [filteredClients]);
+    return logoClients;
+  }, [logoClients]);
 
   const renderPasses = isHydrated ? [0, 1] : [0];
   const isWhiteSection = bgClass === 'bg-white' || bgClass === 'ks-section--white';
@@ -165,34 +150,6 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
           </div>
         )}
 
-        <div className="ks-marquee-controls">
-          <div
-            role="group"
-            aria-label="Filter clients by sector"
-            className={`ks-tab-bar ${isWhiteSection ? 'ks-tab-bar--ivory' : ''}`}
-          >
-            {SECTOR_TABS.map((tab) => {
-              const count =
-                tab.id === 'all'
-                  ? logoClients.length
-                  : logoClients.filter((c) => c.sector === tab.id).length;
-              const isActive = activeSector === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setActiveSector(tab.id)}
-                  className={`ks-tab-btn ${isActive ? 'ks-tab-btn--active' : ''}`}
-                >
-                  {tab.label}
-                  <span className="ks-tab-count">({count})</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         <div className="marquee-viewport" aria-label="Client roster continuous showcase">
           <div
             aria-hidden="true"
@@ -203,21 +160,18 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
             className={`ks-fade-edge ${isWhiteSection ? 'ks-fade-edge--right-white' : 'ks-fade-edge--right'}`}
           />
 
-          <div
-            key={activeSector}
-            className={isHydrated ? 'marquee-track-slow' : 'flex'}
-          >
+          <div className={isHydrated ? 'marquee-track-slow' : 'flex'}>
             {renderPasses.map((passIndex) => {
               const isDuplicatePass = passIndex === 1;
               return (
                 <div key={passIndex} aria-hidden={isDuplicatePass} className="ks-marquee-group">
                   {trackClients.map((client, itemIdx) => {
-                    const isHiddenFromTab = isDuplicatePass || itemIdx >= filteredClients.length;
+                    const isHiddenFromTab = isDuplicatePass || itemIdx >= logoClients.length;
                     return (
                       <div
                         key={`${passIndex}-${itemIdx}-${client.id}`}
                         aria-hidden={isHiddenFromTab}
-                        className="marquee-card shrink-0 w-56 sm:w-64 h-28 sm:h-32 bg-white border border-[#292B27]/12 rounded-[2px] overflow-hidden flex items-center justify-center p-4 sm:p-5 hover:border-[#343A24] transition-colors"
+                        className="marquee-card shrink-0 w-64 sm:w-72 md:w-80 h-32 sm:h-36 md:h-40 bg-white border border-[#292B27]/12 rounded-[2px] overflow-hidden flex items-center justify-center p-4 sm:p-5 hover:border-[#343A24] transition-colors"
                       >
                         <picture className="w-full h-full flex items-center justify-center">
                           {client.logoWebp && (
@@ -226,11 +180,11 @@ export const ClientsSection: React.FC<ClientsSectionProps> = ({
                           <img
                             src={client.logo}
                             alt={`${client.clientName} logo`}
-                            width={220}
-                            height={96}
+                            width={280}
+                            height={128}
                             loading={isHydrated ? 'eager' : 'lazy'}
                             decoding="async"
-                            className="max-h-20 sm:max-h-24 max-w-full w-auto h-auto object-contain"
+                            className="max-h-24 sm:max-h-28 md:max-h-32 max-w-full w-auto h-auto object-contain"
                           />
                         </picture>
                       </div>
