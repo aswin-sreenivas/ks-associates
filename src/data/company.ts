@@ -63,7 +63,9 @@ export const COMPANY_INFO = {
 } as const;
 
 export interface ServiceItem {
-  id: 'construction' | 'survey';
+  id: 'core-survey' | 'satellite-survey' | 'commercial-construction' | 'residential-construction';
+  anchorId: 'survey' | 'satellite-survey' | 'commercial-construction' | 'residential-construction';
+  category: 'Construction' | 'Survey';
   number: string;
   title: string;
   shortDescription: string;
@@ -74,24 +76,52 @@ export interface ServiceItem {
 
 export const SERVICES: ServiceItem[] = [
   {
-    id: 'construction',
+    id: 'core-survey',
+    anchorId: 'survey',
+    category: 'Survey',
     number: '01',
-    title: 'Construction Solutions',
+    title: 'Core Survey Services',
     shortDescription:
-      'Turnkey residential, commercial, and villa construction alongside certified RCC structural subcontract execution with strict drawing compliance.',
-    highlightText: 'RCC Structural Works & Building Construction',
+      'Land Survey, Topographical Survey, Boundary Survey, Contour Survey, and Total Station Survey across Kerala.',
+    highlightText: 'Land, Boundary, Contour & Total Station Survey',
+    image: ksSurveyingSiteImg,
+    thumbnailWebp: ksSurveyingSiteWebp,
+  },
+  {
+    id: 'satellite-survey',
+    anchorId: 'satellite-survey',
+    category: 'Survey',
+    number: '02',
+    title: 'Satellite Survey',
+    shortDescription:
+      'Satellite-Based Land Survey, GPS Survey, and GIS Mapping for accurate spatial baselines and terrain control.',
+    highlightText: 'Satellite Land Survey, GPS & GIS Mapping',
     image: ksConstructionRccImg,
     thumbnailWebp: ksConstructionRccWebp,
   },
   {
-    id: 'survey',
-    number: '02',
-    title: 'Surveying Services',
+    id: 'commercial-construction',
+    anchorId: 'commercial-construction',
+    category: 'Construction',
+    number: '03',
+    title: 'Commercial Construction',
     shortDescription:
-      'Total Station and DGPS digital land surveying, contour mapping, highway route surveys, pile and column setting-out, and CAD layout drafting.',
-    highlightText: 'Total Station, DGPS & Route Surveys',
-    image: ksSurveyingSiteImg,
-    thumbnailWebp: ksSurveyingSiteWebp,
+      'Professional construction solutions for commercial buildings, offices, shops, and business spaces.',
+    highlightText: 'Commercial Buildings, Offices & Business Spaces',
+    image: bcroad3dRender,
+    thumbnailWebp: bcroad3dThumb,
+  },
+  {
+    id: 'residential-construction',
+    anchorId: 'residential-construction',
+    category: 'Construction',
+    number: '04',
+    title: 'Residential Construction',
+    shortDescription:
+      'Quality construction solutions for independent houses, villas, apartments, and residential projects.',
+    highlightText: 'Independent Houses, Villas & Apartments',
+    image: royalVilla3dRender,
+    thumbnailWebp: royalVilla3dThumb,
   },
 ];
 

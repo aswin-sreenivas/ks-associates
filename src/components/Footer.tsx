@@ -47,7 +47,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               {SERVICES.map((s) => (
                 <li key={s.id}>
                   <a
-                    href={getRoutePath('services', s.id)}
+                    href={getRoutePath('services', s.anchorId)}
                     onMouseEnter={() => {
                       void preloadPageComponent('services');
                     }}
@@ -56,7 +56,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                     }}
                     onClick={(e) => {
                       e.preventDefault();
-                      onNavigate('services', s.id);
+                      onNavigate('services', s.anchorId);
                     }}
                     className="ks-footer-link"
                   >

@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { COMPANY_INFO, SERVICES, ProjectItem, ServiceItem } from '../data/company';
+import { COMPANY_INFO, SERVICES, ProjectItem } from '../data/company';
 import { PageRoute, ServiceCategory, getRoutePath } from '../types/app';
 import { CertificatesAwardsSection } from '../components/CertificatesAwardsSection';
 import { Icon } from '../components/Icon';
@@ -37,12 +37,7 @@ const HERO_SLIDES = [
     sizes: '100vw',
     caption: 'Cantilevered residential architectural pavilion exterior elevation in Calicut',
   },
-] as const;
-
-const SERVICE_ID_TO_CATEGORY: Record<ServiceItem['id'], ServiceCategory> = {
-  construction: 'Construction',
-  survey: 'Survey',
-};
+];
 
 const ENGINEERING_PILLARS = [
   {
@@ -339,7 +334,7 @@ export const Home: React.FC<HomeProps> = ({
               <span className="ks-kicker">Core Practice Areas</span>
               <h2 id="services-overview-heading" className="ks-heading-lg">What We Do</h2>
               <p className="ks-lead">
-                We offer two integrated disciplines that ensure complete engineering control from initial site survey to structural civil execution.
+                Dedicated Core Survey, Satellite Survey, Commercial Construction, and Residential Construction solutions from initial site survey to structural handover.
               </p>
             </div>
           </div>
@@ -373,10 +368,10 @@ export const Home: React.FC<HomeProps> = ({
 
                 <div className="ks-card__footer ks-card__footer--white">
                   <a
-                    href={getRoutePath('services', service.id)}
+                    href={getRoutePath('services', service.anchorId)}
                     onClick={(e) => {
                       e.preventDefault();
-                      onNavigate('services', service.id);
+                      onNavigate('services', service.anchorId);
                     }}
                     className="ks-link-action"
                   >
@@ -385,7 +380,7 @@ export const Home: React.FC<HomeProps> = ({
                   </a>
                   <button
                     type="button"
-                    onClick={() => onOpenContactModal(SERVICE_ID_TO_CATEGORY[service.id])}
+                    onClick={() => onOpenContactModal(service.category)}
                     className="ks-link-subtle"
                   >
                     Enquire

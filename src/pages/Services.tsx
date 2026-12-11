@@ -40,58 +40,37 @@ export const Services: React.FC<ServicesProps> = ({
         <div className="corporate-container">
           <div className="ks-page-header__inner">
             <span className="ks-kicker ks-kicker--light">Multidisciplinary Engineering Practice</span>
-            <h1 className="ks-page-header__title">Our Core Services</h1>
+            <h1 className="ks-page-header__title">Our Services</h1>
             <p className="ks-page-header__desc">
-              Trusted civil contractors in Feroke, Kozhikode delivering building construction services in Calicut alongside precision Total Station and DGPS land surveying across Kerala.
+              Trusted civil contractors and surveyors in Feroke, Kozhikode delivering Core Survey Services, Satellite Survey, Commercial Construction, and Residential Construction across Kerala.
             </p>
           </div>
         </div>
       </section>
 
       <div className="corporate-container space-y-24 sm:space-y-28">
-        {/* ===================== SERVICE 01: CONSTRUCTION ===================== */}
-        <section id="construction" className="scroll-mt-24 space-y-6">
+        {/* ===================== SERVICE 01: CONSTRUCTION SERVICES ===================== */}
+        <section id="construction" className="scroll-mt-24 space-y-10">
           <div className="flex items-center gap-3">
             <span className="ks-index-badge">01</span>
             <span className="ks-kicker">
-              Primary Service <span className="font-numeric">01</span> · Civil &amp; Structural
+              Primary Service <span className="font-numeric">01</span> · Construction Services
             </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 space-y-5">
               <h2 className="ks-heading-lg">
-                Construction Solutions
+                Construction Services
               </h2>
 
               <blockquote className="text-base sm:text-lg text-[#292B27] font-medium leading-relaxed p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/12">
-                &ldquo;From structural execution to building construction, K S Associates focuses on planned execution, engineering standards and quality-oriented construction work.&rdquo;
+                &ldquo;From commercial developments to custom residences, K S Associates focuses on planned execution, engineering standards, and quality-oriented construction work.&rdquo;
               </blockquote>
 
               <p className="text-sm text-[#4A4D46] leading-relaxed">
-                Operating among established construction companies in Feroke, we execute comprehensive building construction services in Calicut for residential, villa, and commercial sites alongside certified RCC foundations, column framing, beam alignment, and suspended slab subcontracting on public infrastructure in Kerala.
+                Operating among established construction companies in Feroke, we deliver dedicated <strong className="text-[#292B27]">Commercial Construction</strong> and <strong className="text-[#292B27]">Residential Construction</strong> services across Calicut and Kerala, backed by strict structural drawing compliance and on-site RCC supervision.
               </p>
-
-              <div className="space-y-2 pt-1">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
-                  Structural & Civil Capabilities:
-                </span>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#292B27]">
-                  {[
-                    'RCC Foundations & Substructure Footings',
-                    'Engineered Concrete Column Framing',
-                    'Cast-in-Place Beams & Floor Slabs',
-                    'Structural Drawing Execution Compliance',
-                    'Bar Bending & Steel Reinforcement Supervision',
-                    'Quality Concrete Curing & Testing Control',
-                  ].map((item, idx) => (
-                    <li key={idx} className="flex items-center gap-2 p-2.5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8">
-                      <Icon name="check-circle" className="ks-icon ks-icon--gold" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
               <div className="pt-2 flex flex-wrap gap-3 items-center">
                 <button
@@ -110,7 +89,7 @@ export const Services: React.FC<ServicesProps> = ({
                   }}
                   className="ks-btn ks-btn--subtle"
                 >
-                  View Structural Projects
+                  View Construction Projects
                 </a>
               </div>
             </div>
@@ -131,19 +110,104 @@ export const Services: React.FC<ServicesProps> = ({
                   />
                 </picture>
                 <div className="absolute bottom-3 left-3 bg-[#343A24] text-white text-xs px-2.5 py-1 rounded-[2px] font-semibold uppercase tracking-wider">
-                  RCC Framework · Formwork & Column Execution
+                  RCC Framework · Formwork &amp; Structural Execution
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Separated Construction Service Categories */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <article
+              id="commercial-construction"
+              className="scroll-mt-24 ks-card ks-card--accent-olive bg-white"
+            >
+              <div className="space-y-4">
+                <div className="ks-card__head-row">
+                  <span className="ks-kicker">Construction Category 01</span>
+                  <span className="font-numeric text-xs text-[#343A24]">01</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-heading font-semibold text-[#343A24]">
+                  Commercial Construction
+                </h3>
+                <p className="text-sm text-[#4A4D46] leading-relaxed">
+                  Professional construction solutions for commercial buildings, offices, shops, and business spaces.
+                </p>
+                <ul className="space-y-2 text-xs text-[#292B27] pt-1">
+                  {[
+                    'Commercial Buildings & Retail Complexes',
+                    'Office & Business Spaces',
+                    'RCC Foundations, Columns, Beams & Slabs',
+                    'Municipal Setback & Working Drawing Compliance',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2">
+                      <Icon name="check-circle" className="ks-icon ks-icon--gold" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-[#292B27]/10">
+                <button
+                  type="button"
+                  onClick={() => onOpenContactModal('Construction')}
+                  className="ks-link-action"
+                >
+                  Enquire Commercial Construction
+                  <Icon name="arrow-right" />
+                </button>
+              </div>
+            </article>
+
+            <article
+              id="residential-construction"
+              className="scroll-mt-24 ks-card ks-card--accent-gold bg-white"
+            >
+              <div className="space-y-4">
+                <div className="ks-card__head-row">
+                  <span className="ks-kicker">Construction Category 02</span>
+                  <span className="font-numeric text-xs text-[#343A24]">02</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-heading font-semibold text-[#343A24]">
+                  Residential Construction
+                </h3>
+                <p className="text-sm text-[#4A4D46] leading-relaxed">
+                  Quality construction solutions for independent houses, villas, apartments, and residential projects.
+                </p>
+                <ul className="space-y-2 text-xs text-[#292B27] pt-1">
+                  {[
+                    'Independent Houses & Custom Homes',
+                    'Contemporary Residential Villas',
+                    'Multi-Unit Apartment Buildings',
+                    'CAD Floor Planning & Quality Site Supervision',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2">
+                      <Icon name="check-circle" className="ks-icon ks-icon--gold" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-[#292B27]/10">
+                <button
+                  type="button"
+                  onClick={() => onOpenContactModal('Construction')}
+                  className="ks-link-action"
+                >
+                  Enquire Residential Construction
+                  <Icon name="arrow-right" />
+                </button>
+              </div>
+            </article>
+          </div>
         </section>
 
         {/* ===================== SERVICE 02: SURVEY ===================== */}
-        <section id="survey" className="scroll-mt-24 space-y-6 pt-12 border-t border-[#292B27]/10">
+        <section id="survey" className="scroll-mt-24 space-y-8 pt-12 border-t border-[#292B27]/10">
           <div className="flex items-center gap-3">
             <span className="ks-index-badge">02</span>
             <span className="ks-kicker">
-              Primary Service <span className="font-numeric">02</span> · Land Survey &amp; Baselines
+              Primary Service <span className="font-numeric">02</span> · Core &amp; Satellite Survey
             </span>
           </div>
 
@@ -164,7 +228,7 @@ export const Services: React.FC<ServicesProps> = ({
                   />
                 </picture>
                 <div className="absolute bottom-3 left-3 bg-[#343A24] text-white text-xs px-2.5 py-1 rounded-[2px] font-semibold uppercase tracking-wider">
-                  Site Measurement &amp; Topographic Baselines
+                  Core Land Survey &amp; Satellite Mapping
                 </div>
               </div>
             </div>
@@ -179,22 +243,25 @@ export const Services: React.FC<ServicesProps> = ({
               </blockquote>
 
               <p className="text-sm text-[#4A4D46] leading-relaxed">
-                Before architects place a room or civil contractors mobilize excavation, physical terrain and property lines must be verified without ambiguity. Our land surveying services in Kozhikode deliver Total Station surveying in Kerala, DGPS surveying services in Kerala, topographical and contour mapping, highway route surveys, pile and column setting-out, and land development layouts.
+                Before architects design a layout or contractors begin site work, physical terrain, property lines, and elevation contours must be verified without ambiguity. Our surveying practice in Kozhikode delivers precision Total Station, Satellite-Based Land Survey, GPS Survey, and GIS Mapping across Kerala.
               </p>
 
               <div className="space-y-2 pt-1">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
-                  Core Survey Disciplines:
+                  Core &amp; Satellite Survey Disciplines:
                 </span>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#292B27]">
                   {[
-                    'Digital Land Survey (Topographical & Contour)',
-                    'Road & Route Survey (DPR, Feasibility & Pipeline)',
-                    'Satellite & Aerial Survey (GPS & MoEF Docs)',
-                    'Setting Out (Pile, Column, Plot & Vertical)',
-                    'As-Built Building Documentation & PMC Layout',
-                  ].map((item, idx) => (
-                    <li key={idx} className="flex items-center gap-2 p-2.5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8">
+                    'Land Survey',
+                    'Topographical Survey',
+                    'Boundary Survey',
+                    'Contour Survey',
+                    'Total Station Survey',
+                    'Satellite-Based Land Survey',
+                    'GPS Survey',
+                    'GIS Mapping',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2 p-2.5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8">
                       <Icon name="check-circle" className="ks-icon ks-icon--gold" />
                       <span>{item}</span>
                     </li>
@@ -225,73 +292,46 @@ export const Services: React.FC<ServicesProps> = ({
             </div>
           </div>
 
-          {/* Comprehensive Surveying, Mapping & Land Development Scope Grid */}
+          {/* Comprehensive Our Services Directory Grid */}
           <div className="p-6 sm:p-8 bg-white rounded-[2px] border border-[#292B27]/10 space-y-5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#343A24] block">
-              Surveying, Mapping &amp; Land Development Capabilities:
+              Our Services Directory
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 text-xs text-[#4A4D46]">
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-[#4A4D46]">
+              <div className="p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2">
                 <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Digital Land Survey
+                  1. Core Survey Services
                 </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Topographical Survey &amp; Contour Mapping</li>
-                  <li>• Plot Boundary &amp; Perimeter Surveys</li>
-                  <li>• GPS-Based Precision Surveying</li>
+                <ul className="space-y-1.5 leading-relaxed">
+                  <li>• Land Survey</li>
+                  <li>• Topographical Survey</li>
+                  <li>• Boundary Survey</li>
+                  <li>• Contour Survey</li>
+                  <li>• Total Station Survey</li>
                 </ul>
               </div>
 
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
+              <div
+                id="satellite-survey"
+                className="scroll-mt-24 p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2"
+              >
                 <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Road &amp; Route Surveys
+                  2. Satellite Survey
                 </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Highway / Road Surveys &amp; Quantity Estimation</li>
-                  <li>• DPR Preparation &amp; Project Feasibility Studies</li>
-                  <li>• Canal &amp; Pipeline Route Surveys</li>
+                <ul className="space-y-1.5 leading-relaxed">
+                  <li>• Satellite-Based Land Survey</li>
+                  <li>• GPS Survey</li>
+                  <li>• GIS Mapping</li>
                 </ul>
               </div>
 
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
+              <div className="p-5 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-2">
                 <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Satellite &amp; Aerial Surveys
+                  3. Construction Services
                 </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Aerial Survey &amp; GPS Control Point Marking</li>
-                  <li>• Locating Site on Google Maps</li>
-                  <li>• MoEF Clearance Documentation (Quarry &amp; Site)</li>
-                </ul>
-              </div>
-
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Setting Out &amp; Documentation
-                </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Pile Point, Column Points &amp; Plot Points Marking</li>
-                  <li>• Vertical Checking &amp; Vertical Points Setting Out</li>
-                  <li>• As-Built Building Documentation</li>
-                </ul>
-              </div>
-
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Specialized Surveys
-                </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Underwater Bathymetric Surveys</li>
-                </ul>
-              </div>
-
-              <div className="p-4 bg-[#F5F4EF] rounded-[2px] border border-[#292B27]/8 space-y-1.5">
-                <h3 className="text-[#343A24] block text-sm font-heading font-semibold">
-                  Land Development, PMC &amp; Training
-                </h3>
-                <ul className="space-y-1 leading-relaxed">
-                  <li>• Plot Layout Designing &amp; Estimation</li>
-                  <li>• Site Supervision &amp; Development Coordination</li>
-                  <li>• Total Station &amp; DGPS Survey Training</li>
+                <ul className="space-y-1.5 leading-relaxed">
+                  <li>• Commercial Construction</li>
+                  <li>• Residential Construction</li>
                 </ul>
               </div>
             </div>
