@@ -688,7 +688,7 @@ export const SCROLL_CLIENTS_AND_AWARDS: AwardCertificateItem[] = [
     date: '2026',
     location: 'Tuneri, Kozhikode',
     domain: 'Institutional RCC Structural Subcontract',
-    image: '/assets/aistudio/Modern_EPC_Contractor_Logo_d6e90aee.png',
+    image: '/assets/aistudio/selmec_731928b4.png',
     pdfUrl: '/assets/aistudio/selmec_20261209_0001_cf2ceb21.pdf',
     mediaFit: 'contain',
     imageAlt: 'Selmec Engineering Construction partner emblem',

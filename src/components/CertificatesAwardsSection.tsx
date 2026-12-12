@@ -19,14 +19,11 @@ interface CertificatesAwardsSectionProps {
   bgClass?: string;
 }
 
-type ShowcaseFilter = 'all' | 'award' | 'client';
-
 export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps> = ({
   onOpenContactModal,
   bgClass = 'ks-section--ivory',
 }) => {
   const { scrollRecords } = useCmsData();
-  const [activeTab, setActiveTab] = useState<ShowcaseFilter>('all');
   const [selectedRecord, setSelectedRecord] = useState<AwardCertificateItem | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isHydrated, setIsHydrated] = useState(false);
@@ -55,18 +52,6 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
   }, [isHydrated]);
 
   useDialogBehavior(Boolean(selectedRecord), () => setSelectedRecord(null), modalRef);
-
-  const awardCount = useMemo(
-    () =>
-      scrollRecords.filter(
-        (item) => item.category === 'award' || item.category === 'certificate'
-      ).length,
-    [scrollRecords]
-  );
-  const clientCount = useMemo(
-    () => scrollRecords.filter((item) => item.category === 'client').length,
-    [scrollRecords]
-  );
 
   const clientLogoItems = useMemo(
     () => scrollRecords.filter((item) => item.category === 'client'),
@@ -108,35 +93,6 @@ export const CertificatesAwardsSection: React.FC<CertificatesAwardsSectionProps>
             <p className="ks-lead">
               Trusted public, EPC, infrastructure, and commercial clients alongside our official 2026 Selmec completion certificate for {COMPANY_INFO.name}.
             </p>
-          </div>
-
-          <div className="ks-marquee-controls">
-            <div
-              role="group"
-              aria-label="Filter clients and awards"
-              className={`ks-tab-bar ${isWhiteBg ? 'ks-tab-bar--ivory' : ''}`}
-            >
-              {[
-                { id: 'all' as const, label: 'All', count: scrollRecords.length },
-                { id: 'client' as const, label: 'Clients', count: clientCount },
-                { id: 'award' as const, label: 'Awards', count: awardCount },
-              ].map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`ks-tab-btn ${isActive ? 'ks-tab-btn--active' : ''}`}
-                  >
-                    {tab.label}
-                    <span className="ks-tab-count">({tab.count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
           </div>
         </div>
 
