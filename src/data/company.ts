@@ -356,13 +356,13 @@ export const PROJECTS: ProjectItem[] = [
         caption: 'Field control point establishment, centreline alignment, and topographic profiling.',
       },
     ],
-    totalArea: '3350 km Corridor',
+    totalArea: '350 km Corridor',
     availableMaterials: [
       'DGPS Primary Control Network',
       'L-Section & Cross-Section Profiles',
     ],
     description:
-      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 3350 km of highway and arterial road infrastructure.',
+      'High-precision corridor alignment, topographic profiling, and benchmark establishment across 350 km of highway and arterial road infrastructure.',
   },
   {
     id: 'vadakara-road-survey',
