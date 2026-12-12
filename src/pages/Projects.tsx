@@ -23,7 +23,7 @@ const CATEGORY_TABS: ReadonlyArray<{ id: CategoryFilter; label: string }> = [
   { id: 'all', label: 'All Projects' },
   { id: 'commercial', label: 'Commercial' },
   { id: 'residential', label: 'Residential & Villas' },
-  { id: 'construction', label: 'EPC & Construction' },
+  { id: 'construction', label: 'Construction' },
   { id: 'survey', label: 'Road & Site Surveys' },
 ];
 

@@ -21,6 +21,7 @@ type GalleryTabFilter = 'all' | 'construction' | 'survey';
 
 interface GalleryViewItem extends GalleryItem {
   photoOnly?: boolean;
+  portrait?: boolean;
 }
 
 const CONSTRUCTION_GALLERY_ITEMS: GalleryViewItem[] = [
@@ -119,7 +120,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.33_PM_bcd47f3e.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -130,7 +132,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.35_PM_420481bd.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -141,7 +144,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.32_PM_b7eaf091.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -152,7 +156,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.31_PM__1__70f6c785.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -163,7 +168,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.31_PM_b87b480b.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -174,7 +180,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.30_PM_2c575edd.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -185,7 +192,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.29_PM_d6369834.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -196,7 +204,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.27_PM_35ca1b33.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -207,7 +216,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.45.28_PM_ab2131f8.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
   {
@@ -218,7 +228,8 @@ const SURVEY_GALLERY_ITEMS: GalleryViewItem[] = [
     location: '',
     caption: '',
     image: '/assets/aistudio/WhatsApp_Image_2026-12-11_at_4.27.31_PM_33836de0.jpeg',
-    mediaFit: 'contain',
+    mediaFit: 'cover',
+    portrait: true,
     photoOnly: true,
   },
 ];
@@ -352,11 +363,11 @@ export const Gallery: React.FC<GalleryProps> = ({
             >
               <div>
                 <figure
-                  className={`ks-card__media ${
+                  className={`ks-card__media ${item.portrait ? 'aspect-[3/4]' : ''} ${
                     item.mediaFit === 'contain'
                       ? 'bg-[radial-gradient(circle_at_center,#2B331E_0%,#181D11_100%)]'
                       : ''
-                  }`}
+                  }`.trim()}
                 >
                   {failedImages[item.id] ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white bg-[#242918] space-y-2">
@@ -373,8 +384,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                             ? `${item.categoryLabel} gallery photo ${index + 1} — K S Associates`
                             : `${item.title} (${item.categoryLabel}) — ${item.location}, K S Associates`
                         }
-                        width={item.mediaFit === 'contain' ? 720 : 880}
-                        height={item.mediaFit === 'contain' ? 1280 : 535}
+                        width={item.portrait ? 720 : 880}
+                        height={item.portrait ? 960 : 535}
                         loading={index < 3 ? 'eager' : 'lazy'}
                         decoding="async"
                         referrerPolicy="no-referrer"
@@ -382,7 +393,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                         className={
                           item.mediaFit === 'contain'
                             ? 'ks-card__img--contain'
-                            : 'ks-card__img'
+                            : `ks-card__img ${item.portrait ? 'object-bottom' : ''}`.trim()
                         }
                       />
                     </picture>

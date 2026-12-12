@@ -20,10 +20,9 @@ interface AwardsProps {
   onOpenContactModal: (service?: ServiceCategory) => void;
 }
 
-type AwardsFilter = 'all' | 'award' | 'certificate' | 'testimonial';
+type AwardsFilter = 'all' | 'certificate';
 
 const HIDDEN_FROM_ALL_RECORDS_IDS = new Set<string>([
-  'pwd-kerala-empanelment',
   'testimonial-selmec-epc',
   'testimonial-royal-group',
 ]);
@@ -55,9 +54,7 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
   const counts = useMemo(
     () => ({
       all: allRecords.length,
-      award: awards.filter((i) => i.category === 'award').length,
       certificate: awards.filter((i) => i.category === 'certificate').length,
-      testimonial: awards.filter((i) => i.category === 'testimonial').length,
     }),
     [allRecords, awards]
   );
@@ -119,7 +116,6 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
           >
             {[
               { id: 'all' as const, label: 'All Records', count: counts.all },
-              { id: 'award' as const, label: 'Awards', count: counts.award },
               { id: 'certificate' as const, label: 'Certificates', count: counts.certificate },
             ].map((tab) => {
               const isActive = activeFilter === tab.id;

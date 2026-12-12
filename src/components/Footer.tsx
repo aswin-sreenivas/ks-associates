@@ -116,6 +116,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div>
             <p className="ks-footer-heading">Office</p>
             <address className="ks-footer-addr">
+              <a href={`tel:${COMPANY_INFO.phone}`} className="ks-footer-contact-item">
+                <Icon name="phone" className="ks-icon ks-icon--md ks-icon--gold" />
+                <span>
+                  <span className="ks-footer-label">Phone</span>
+                  <strong className="font-numeric">{COMPANY_INFO.displayPhone}</strong>
+                </span>
+              </a>
+
               <a
                 href={`https://wa.me/${COMPANY_INFO.whatsappNumber}?text=${encodeURIComponent(
                   COMPANY_INFO.whatsappMessage
