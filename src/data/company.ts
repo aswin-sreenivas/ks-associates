@@ -360,7 +360,7 @@ export const PROJECTS: ProjectItem[] = [
     totalArea: '350 km Corridor',
     availableMaterials: [
       'DGPS Primary Control Network',
-      'L-Section & Cross-Section Profiles',
+      'Cross-Section, Road Alignment Profile (Horizontal, Vertical)',
     ],
     description:
       'High-precision corridor alignment, topographic profiling, and benchmark establishment across 350 km of highway and arterial road infrastructure.',
@@ -391,7 +391,7 @@ export const PROJECTS: ProjectItem[] = [
     totalArea: '2 km Corridor',
     availableMaterials: [
       'DGPS Primary Control Network',
-      'L-Section & Cross-Section Profiles',
+      'Cross-Section, Road Alignment Profile (Horizontal, Vertical)',
     ],
     description:
       'High-precision corridor alignment, topographic profiling, and benchmark establishment across 2 km of highway and arterial road infrastructure.',
