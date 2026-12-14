@@ -50,7 +50,7 @@ export const About: React.FC<AboutProps> = ({
               <picture className="block w-full h-full">
                 <img
                   src="/assets/aistudio/WhatsApp_Image_2026-12-11_at_5.18.53_PM_8bb4eae9.jpeg"
-                  alt="Shajahan P, Managing Director at K S Associates in Feroke"
+                  alt="Shajahan T, Managing Director at K S Associates in Feroke"
                   width={1200}
                   height={1450}
                   loading="eager"
@@ -66,7 +66,7 @@ export const About: React.FC<AboutProps> = ({
                 Managing Director · Practice Principal
               </span>
               <h2 id="director-heading" className="ks-leader__name">
-                Shajahan P
+                Shajahan T
               </h2>
               <p className="ks-leader__bio">
                 Steers overall corporate governance, client partnerships, institutional tender strategy, and quality assurance across K S Associates&apos; construction and land surveying divisions.
