@@ -31,7 +31,6 @@ import idimuzhikkalFloorPlan from '@/src/assets/pdf_extracts/idimuzhikkal_floorp
 import idimuzhikkalSitePlan from '@/src/assets/pdf_extracts/idimuzhikkal_siteplan.webp';
 
 import elitepathLogoWebp from '@/src/assets/optimized/elitepath_logo.webp';
-import selmecCertWebp from '@/src/assets/optimized/selmec_certificate_2026.webp';
 import selmecCertThumbWebp from '@/src/assets/optimized/selmec_certificate_2026_thumb.webp';
 
 export const COMPANY_INFO = {
@@ -576,27 +575,29 @@ export const CERTIFICATES_AND_AWARDS: AwardCertificateItem[] = [
     ],
   },
   {
-    id: 'ks-excellence-award-2025',
-    category: 'award',
-    referenceCode: 'KS-AWARD-2025',
-    title: 'Regional Structural Execution & Survey Precision Recognition',
-    issuer: 'Malabar Civil & EPC Partner Forum',
-    issuerNote: 'Partner Recognition',
+    id: 'elitepath-nh66-certificate-2026',
+    category: 'certificate',
+    referenceCode: 'E/NH-66/K/2026-2027/06012',
+    title: 'NH-66 Topographical & Corridor Survey Completion Certificate',
+    issuer: 'Elitepath Infrastructure Pvt. Ltd.',
+    issuerNote: 'Formerly E5 Infrastructure Pvt. Ltd.',
     recipient: 'K S Associates',
-    date: '2025',
-    location: 'Calicut, Kerala',
-    domain: 'Integrated Survey-to-Structure Project Delivery',
-    image: selmecCertWebp,
-    thumbnailWebp: selmecCertThumbWebp,
-    mediaFit: 'cover',
-    imageAlt: 'Regional recognition for structural execution and land surveying precision',
+    date: '18 December 2026',
+    location: 'Paloli Palam – Moorad (NH-66), Kerala',
+    domain: 'NH-17 (New NH-66) Six-Lane Bridges & Main Carriageway Survey',
+    image: '/assets/aistudio/thumbs/elitepath_certificate_2026.jpg',
+    thumbnailWebp: '/assets/aistudio/thumbs/elitepath_certificate_2026.webp',
+    pdfUrl: '/assets/aistudio/ELITE_PATH_062e66aa.pdf',
+    mediaFit: 'document',
+    imageAlt:
+      'Official Elitepath Infrastructure Pvt. Ltd. completion certificate issued to K S Associates for NH-66 Paloli Palam and Moorad survey works',
     summary:
-      'Recognized for eliminating foundation and boundary discrepancies by tightly integrating Total Station surveying with CAD working-drawing supervision prior to RCC execution.',
+      'Official signed certificate issued by Elitepath Infrastructure Pvt. Ltd. attesting to K S Associates’ topographical survey execution across Km 203.000 to Km 205.100 (2.1 km), including Paloli Palam Minor Bridge and Moorad Major Bridge on NH-17 (New NH-66) under Bharatmala Pariyojana.',
     highlights: [
-      'Zero-Discrepancy Boundary & Level Verification',
-      'Unified Survey + CAD + Civil Execution Team',
-      'Consistent On-Time Structural Handovers',
-      '10+ Years Combined Field Leadership',
+      'Topographical Survey & Engineering Drawings',
+      'Road Centre, Edge & ROW Pillar Coordinates',
+      '20m Interval Road Top Levels',
+      'Cross-Section, Road Alignment Profile (Horizontal, Vertical) & Reports',
     ],
   },
   {
@@ -765,7 +766,6 @@ export const SCROLL_CLIENTS_AND_AWARDS: AwardCertificateItem[] = [
       'DGPS Control Network & Contours',
     ],
   },
-  CERTIFICATES_AND_AWARDS[2],
 ];
 
 export interface ClientItem {

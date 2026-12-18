@@ -428,7 +428,7 @@ export const Awards: React.FC<AwardsProps> = ({ onNavigate, onOpenContactModal }
                   {selectedRecord.pdfUrl && (
                     <a
                       href={selectedRecord.pdfUrl}
-                      download="Selmec_Completion_Certificate_2026.pdf"
+                      download={`${selectedRecord.id.replace(/[^a-z0-9_-]/gi, '_')}.pdf`}
                       className="ks-btn ks-btn--subtle"
                     >
                       Download PDF
