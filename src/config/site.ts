@@ -10,7 +10,7 @@
  *    regenerate canonical URLs, Open Graph URLs, and JSON-LD structured data automatically.
  */
 
-export const DEFAULT_SITE_ORIGIN = 'https://ksassociates.vercel.app';
+export const DEFAULT_SITE_ORIGIN = 'https://www.ksassociatesengineering.com';
 
 function normalizeOrigin(rawUrl: string | undefined): string {
   const trimmed = (rawUrl || '').trim();

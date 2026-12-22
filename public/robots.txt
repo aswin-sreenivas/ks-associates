@@ -13,4 +13,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://ksassociates.vercel.app/sitemap.xml
+Sitemap: https://www.ksassociatesengineering.com/sitemap.xml

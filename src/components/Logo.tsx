@@ -13,6 +13,7 @@ interface LogoProps {
   variant?: 'light' | 'dark' | 'gold';
   className?: string;
   showTagline?: boolean;
+  taglineTitle?: string;
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -20,6 +21,7 @@ export const Logo: React.FC<LogoProps> = ({
   variant = 'dark',
   className = '',
   showTagline = true,
+  taglineTitle = 'Engineering Construction & Surveying',
   size = 'md',
 }) => {
   const isLight = variant === 'light';
@@ -42,7 +44,7 @@ export const Logo: React.FC<LogoProps> = ({
       {showTagline && (
         <span className="ks-logo__meta">
           <span className={`ks-logo__title ${isLight ? '' : 'ks-logo__title--dark'}`.trim()}>
-            Engineering Construction &amp; Surveying
+            {taglineTitle}
           </span>
           <span className={`ks-logo__sub ${isLight ? '' : 'ks-logo__sub--dark'}`.trim()}>
             Feroke · Calicut, Kerala

@@ -73,7 +73,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="ks-brand-trigger"
             aria-label="K S Associates – Return to Homepage"
           >
-            <Logo variant="light" size="md" showTagline={true} />
+            <Logo
+              variant="light"
+              size="md"
+              showTagline={true}
+              taglineTitle="Engineering Construction"
+            />
           </a>
 
           <nav aria-label="Primary Navigation" className="ks-nav-desktop">

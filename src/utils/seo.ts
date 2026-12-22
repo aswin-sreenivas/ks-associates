@@ -23,9 +23,9 @@ export interface PageSeoConfig {
 
 export const PAGE_SEO: Record<AppRoute, PageSeoConfig> = {
   home: {
-    title: 'K S Associates | Civil Contractors & Surveyors, Kozhikode',
+    title: 'K S Associates, Feroke | Civil Contractors & Surveyors',
     description:
-      'Trusted civil contractors in Feroke, Kozhikode offering building construction services in Calicut, Total Station & DGPS land surveying across Kerala.',
+      'K S Associates in Feroke, Kozhikode (Calicut) — trusted civil contractors offering building construction, RCC works & Total Station land surveying in Kerala.',
     image: '/og-image.jpg',
     imageAlt: 'K S Associates – Building Construction & Land Surveying in Feroke, Kozhikode',
     breadcrumbName: 'Home',
@@ -242,6 +242,13 @@ export function buildPageJsonLd(
       '@type': ['GeneralContractor', 'LocalBusiness', 'Organization'],
       '@id': orgId,
       name: COMPANY_INFO.name,
+      alternateName: [
+        'KS Associates',
+        'KS Associates Feroke',
+        'K S Associates Feroke',
+        'KS Associates Engineering',
+        'KS Associates Engineering Construction and Survey',
+      ],
       legalName: COMPANY_INFO.fullName,
       slogan: COMPANY_INFO.tagline,
       url: `${OFFICIAL_SITE_ORIGIN}/`,
@@ -305,6 +312,7 @@ export function buildPageJsonLd(
       '@id': websiteId,
       url: `${OFFICIAL_SITE_ORIGIN}/`,
       name: COMPANY_INFO.name,
+      alternateName: ['KS Associates', 'KS Associates Feroke', 'K S Associates Feroke'],
       publisher: { '@id': orgId },
       inLanguage: 'en-IN',
     },

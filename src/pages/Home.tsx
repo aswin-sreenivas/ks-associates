@@ -146,7 +146,7 @@ export const Home: React.FC<HomeProps> = ({
           <div className="ks-hero__stack">
             <h1 className="ks-hero__title">
               KS ASSOCIATES
-              <span className="ks-hero__subtitle">CIVIL ENGINEERING AND SURVEY WORKS</span>
+              <span className="ks-hero__subtitle">CIVIL ENGINEERING WORKS</span>
             </h1>
 
             <p className="ks-hero__lead">

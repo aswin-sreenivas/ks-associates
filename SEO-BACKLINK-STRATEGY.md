@@ -1,7 +1,7 @@
 # K S Associates — Local SEO & Backlink Strategy Guide
 
 **Business Name:** K S Associates (`KS ASSOCIATES ENGINEERING CONSTRUCTION AND SURVEY`)  
-**Website:** `https://ksassociates.vercel.app/`  
+**Website:** `https://www.ksassociatesengineering.com/`  
 **Verified Address:** FM 5/995, 1st Floor, Farook Hospital Complex, P.O. Feroke, Feroke, Calicut, Kerala – 673631, India  
 **Verified Phone / WhatsApp:** `+91 99473 33150`  
 **Verified Email:** `ksassociatesferoke@gmail.com`  
@@ -24,25 +24,25 @@ Focus on quality, relevance, and genuine local/industry authority rather than bu
 
 ## 2. Local Business Directories (Kozhikode, Feroke & Kerala)
 
-Claim, verify, and complete 100% of profile fields (categories, photos, working hours `09:00–18:00 Mon–Sat`, GSTIN, and website `https://ksassociates.vercel.app/`):
+Claim, verify, and complete 100% of profile fields (categories, photos, working hours `09:00–18:00 Mon–Sat`, GSTIN, and website `https://www.ksassociatesengineering.com/`):
 
 | Platform | Priority | Primary Category Suggestions | Link Target |
 | :--- | :--- | :--- | :--- |
-| **Google Business Profile** | Critical | Civil Engineer, Construction Company, Land Surveyor | `https://ksassociates.vercel.app/` |
-| **Bing Places for Business** | High | General Contractor, Land Surveying Service | `https://ksassociates.vercel.app/` |
-| **Apple Business Connect** | Medium | Construction Services, Engineering Office | `https://ksassociates.vercel.app/` |
-| **Justdial (Kozhikode / Feroke)** | High | Civil Contractors, Land Surveyors | `https://ksassociates.vercel.app/services/` |
-| **Sulekha (Calicut Home & Civil)** | High | Building Contractors, Land Survey Consultants | `https://ksassociates.vercel.app/services/` |
-| **IndiaMART** | High | Civil Construction Services, Land Surveying Services | `https://ksassociates.vercel.app/services/` |
-| **TradeIndia** | Medium | Structural Construction, Total Station & DGPS Survey | `https://ksassociates.vercel.app/services/` |
-| **Yellow Pages India / AskLaila** | Medium | Engineering & Construction, Kozhikode | `https://ksassociates.vercel.app/contact/` |
+| **Google Business Profile** | Critical | Civil Engineer, Construction Company, Land Surveyor | `https://www.ksassociatesengineering.com/` |
+| **Bing Places for Business** | High | General Contractor, Land Surveying Service | `https://www.ksassociatesengineering.com/` |
+| **Apple Business Connect** | Medium | Construction Services, Engineering Office | `https://www.ksassociatesengineering.com/` |
+| **Justdial (Kozhikode / Feroke)** | High | Civil Contractors, Land Surveyors | `https://www.ksassociatesengineering.com/services/` |
+| **Sulekha (Calicut Home & Civil)** | High | Building Contractors, Land Survey Consultants | `https://www.ksassociatesengineering.com/services/` |
+| **IndiaMART** | High | Civil Construction Services, Land Surveying Services | `https://www.ksassociatesengineering.com/services/` |
+| **TradeIndia** | Medium | Structural Construction, Total Station & DGPS Survey | `https://www.ksassociatesengineering.com/services/` |
+| **Yellow Pages India / AskLaila** | Medium | Engineering & Construction, Kozhikode | `https://www.ksassociatesengineering.com/contact/` |
 
 ---
 
 ## 3. Construction & Civil Contractor Directories
 
 Target directories visited by homeowners, NRIs building in Malabar, and EPC procurement teams:
-- **Builders Association of India (BAI) — Kozhikode / Kerala Chapter** (if holding active membership, ensure official member profile lists `https://ksassociates.vercel.app/`).
+- **Builders Association of India (BAI) — Kozhikode / Kerala Chapter** (if holding active membership, ensure official member profile lists `https://www.ksassociatesengineering.com/`).
 - **Houzz India** (`houzz.in`) — Create a showcase profile featuring completed elevation renders & CAD planning works from `/projects/royal-villa-feroke/` and `/projects/bc-road-building/`.
 - **Buildzar / McCoy Mart / ConstroBazaar** — B2B construction service & vendor listings covering Kerala civil and RCC subcontracting.
 - **Kerala Developer & Vendor Portals** — Ensure tender pre-qualification profiles and partner case references list the verified company URL and GSTIN.
@@ -60,7 +60,7 @@ Target infrastructure, highway DPR, quarry/MoEF clearance, and land development 
 
 ## 5. Guest Post & Editorial Collaboration Opportunities
 
-Pitch practical, non-promotional technical articles (with an author bio linking back to `https://ksassociates.vercel.app/`):
+Pitch practical, non-promotional technical articles (with an author bio linking back to `https://www.ksassociatesengineering.com/`):
 - **Kerala Home Design & Architecture Blogs** — Explaining why plot survey verification before architectural CAD planning prevents municipal setback rejections and compound wall disputes.
 - **Civil Engineering Student & Practitioner Portals** — Sharing practical checklists for RCC column/beam/slab formwork tolerances and concrete curing discipline on institutional sites.
 - **Malabar NRI Property & Real Estate Guides** — Guiding NRI families in Kozhikode and Malappuram on verifying plot boundaries via Total Station before purchasing or starting villa construction.
@@ -82,10 +82,10 @@ Avoid over-optimizing exact-match keywords on external links. Aim for a natural 
 
 | Anchor Type | Target Share | Example Anchor Texts | Recommended Destination URL |
 | :--- | :---: | :--- | :--- |
-| **Brand / Entity** | 40% | `K S Associates`, `K S Associates Feroke`, `K S Associates Engineering` | `https://ksassociates.vercel.app/` |
-| **Bare URL / Citation** | 25% | `https://ksassociates.vercel.app/`, `ksassociates.vercel.app` | `https://ksassociates.vercel.app/` |
-| **Descriptive Service + Location** | 20% | `civil contractors in Feroke, Kozhikode`, `Total Station surveying in Kerala`, `building construction services in Calicut` | `https://ksassociates.vercel.app/services/` |
-| **Project / Portfolio Deep Links** | 15% | `Govt. ITI Tuneri RCC subcontract work`, `BC Road commercial complex drawings`, `350 km road route survey portfolio` | `https://ksassociates.vercel.app/projects/govt-iti-tuneri/` or `/projects/` |
+| **Brand / Entity** | 40% | `K S Associates`, `K S Associates Feroke`, `K S Associates Engineering` | `https://www.ksassociatesengineering.com/` |
+| **Bare URL / Citation** | 25% | `https://www.ksassociatesengineering.com/`, `www.ksassociatesengineering.com` | `https://www.ksassociatesengineering.com/` |
+| **Descriptive Service + Location** | 20% | `civil contractors in Feroke, Kozhikode`, `Total Station surveying in Kerala`, `building construction services in Calicut` | `https://www.ksassociatesengineering.com/services/` |
+| **Project / Portfolio Deep Links** | 15% | `Govt. ITI Tuneri RCC subcontract work`, `BC Road commercial complex drawings`, `350 km road route survey portfolio` | `https://www.ksassociatesengineering.com/projects/govt-iti-tuneri/` or `/projects/` |
 
 ---
 
@@ -104,7 +104,7 @@ If adding editorial resources or publishing LinkedIn/guest articles linking back
 ## 9. 30-Day Backlink & Local Citation Roadmap
 
 ### Week 1 — Foundation & Search Ownership
-- **Day 1–2:** Verify `https://ksassociates.vercel.app/` in Google Search Console and Bing Webmaster Tools; submit `https://ksassociates.vercel.app/sitemap.xml`.
+- **Day 1–2:** Verify `https://www.ksassociatesengineering.com/` in Google Search Console and Bing Webmaster Tools; submit `https://www.ksassociatesengineering.com/sitemap.xml`.
 - **Day 3–5:** Claim/update **Google Business Profile** with exact NAP, Farook Hospital Complex pin (`11.1773509, 75.8306698`), 10+ verified project renders/site photos, and service categories (*Civil Engineer*, *Construction Company*, *Land Surveyor*).
 - **Day 6–7:** Set up **Bing Places** (can sync from Google Business Profile) and **Apple Business Connect**.
 
